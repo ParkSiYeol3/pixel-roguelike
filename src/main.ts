@@ -1,11 +1,16 @@
 import Phaser from 'phaser'
-import { TEST_LEVEL } from './game/level'
+import { newGame } from './game/newGame'
+import { parseSeed } from './input/parseSeed'
 import { DungeonScene, TILE_SIZE } from './scenes/DungeonScene'
+
+// 시드를 고르는 일만 Math.random에 맡긴다. 맵은 이 시드로만 정해진다.
+const seed = parseSeed(location.search) ?? Math.floor(Math.random() * 1_000_000)
+const state = newGame(seed)
 
 const game = new Phaser.Game({
   parent: 'game',
-  width: TEST_LEVEL[0]!.length * TILE_SIZE,
-  height: TEST_LEVEL.length * TILE_SIZE,
+  width: state.map.width * TILE_SIZE,
+  height: state.map.height * TILE_SIZE,
   backgroundColor: '#111111',
   pixelArt: true,
   scale: {
@@ -13,7 +18,12 @@ const game = new Phaser.Game({
     zoom: Phaser.Scale.MAX_ZOOM,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: DungeonScene,
+  scene: new DungeonScene(state),
 })
 
 window.addEventListener('resize', () => game.scale.setMaxZoom())
+
+// 누르면 주소에 시드가 붙어서, 같은 맵을 다시 열거나 공유할 수 있다.
+const seedLink = document.querySelector<HTMLAnchorElement>('#seed')!
+seedLink.textContent = `시드 ${seed}`
+seedLink.href = `?seed=${seed}`

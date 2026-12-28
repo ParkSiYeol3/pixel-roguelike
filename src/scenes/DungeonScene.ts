@@ -1,5 +1,4 @@
 import Phaser from 'phaser'
-import { parseLevel, TEST_LEVEL } from '../game/level'
 import { step, type GameState } from '../game/state'
 import { keyToAction } from '../input/keyToAction'
 
@@ -12,11 +11,12 @@ const PLAYER_OFFSET = 3
 
 /** 상태를 화면에 그리고 입력을 step에 넘긴다. 규칙은 여기에 두지 않는다. */
 export class DungeonScene extends Phaser.Scene {
-  private state: GameState = parseLevel(TEST_LEVEL)
+  private state: GameState
   private playerView!: Phaser.GameObjects.Rectangle
 
-  constructor() {
+  constructor(initialState: GameState) {
     super('dungeon')
+    this.state = initialState
   }
 
   create() {
