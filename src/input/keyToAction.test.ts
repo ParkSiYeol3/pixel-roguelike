@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest'
+import { keyToAction } from './keyToAction'
+
+const press = (code: string, options = {}) =>
+  keyToAction({ code, repeat: false, altKey: false, ctrlKey: false, metaKey: false, ...options })
+
+describe('keyToAction', () => {
+  it.each([
+    ['ArrowUp', 'up'],
+    ['ArrowDown', 'down'],
+    ['ArrowLeft', 'left'],
+    ['ArrowRight', 'right'],
+    ['KeyW', 'up'],
+    ['KeyS', 'down'],
+    ['KeyA', 'left'],
+    ['KeyD', 'right'],
+  ])('%s 키는 %s 이동이 된다', (code, direction) => {
+    expect(press(code)).toEqual({ type: 'move', direction })
+  })
+
+  it('쓰지 않는 키, 누르고 있는 반복 입력, 단축키는 무시한다', () => {
+    expect(press('KeyQ')).toBeNull()
+    expect(press('KeyW', { repeat: true })).toBeNull()
+    expect(press('KeyS', { metaKey: true })).toBeNull()
+    expect(press('KeyD', { ctrlKey: true })).toBeNull()
+  })
+})
