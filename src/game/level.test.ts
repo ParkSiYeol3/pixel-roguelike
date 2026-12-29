@@ -1,20 +1,26 @@
 import { describe, expect, it } from 'vitest'
+import { enemyStats, PLAYER_ATTACK, PLAYER_HP } from './balance'
 import { parseLevel } from './level'
-import { ENEMY_HP, PLAYER_HP } from './state'
 
 describe('parseLevel', () => {
-  it('글자 맵을 타일, 시작 위치, 적 위치로 바꾼다', () => {
-    expect(parseLevel(['##', '@e'])).toEqual({
+  it('글자 맵을 게임 상태로 바꾼다', () => {
+    expect(parseLevel(['##>', '@ep', '..w'])).toMatchObject({
       map: {
-        width: 2,
-        height: 2,
+        width: 3,
+        height: 3,
         tiles: [
-          ['wall', 'wall'],
-          ['floor', 'floor'],
+          ['wall', 'wall', 'floor'],
+          ['floor', 'floor', 'floor'],
+          ['floor', 'floor', 'floor'],
         ],
       },
-      player: { x: 0, y: 1, hp: PLAYER_HP },
-      enemies: [{ x: 1, y: 1, hp: ENEMY_HP }],
+      player: { x: 0, y: 1, hp: PLAYER_HP, attack: PLAYER_ATTACK },
+      exit: { x: 2, y: 0 },
+      enemies: [{ x: 1, y: 1, ...enemyStats(1) }],
+      items: [
+        { x: 2, y: 1, kind: 'potion' },
+        { x: 2, y: 2, kind: 'whetstone' },
+      ],
     })
   })
 

@@ -1,9 +1,24 @@
 import { describe, expect, it } from 'vitest'
+import {
+  ENEMY_SIGHT,
+  enemyStats,
+  PLAYER_ATTACK,
+  PLAYER_HP,
+  POTION_HEAL,
+  WHETSTONE_ATTACK,
+} from './balance'
 import { parseLevel } from './level'
 import type { Direction } from './map'
-import { ENEMY_HP, ENEMY_SIGHT, isGameOver, PLAYER_HP, step, type GameState } from './state'
+import { isGameOver, newGame, step, type GameState } from './state'
+
+const ENEMY_HP = enemyStats(1).hp
 
 const move = (direction: Direction) => ({ type: 'move', direction }) as const
+
+const withPlayer = (state: GameState, changes: { hp?: number; attack?: number }): GameState => ({
+  ...state,
+  player: { ...state.player, ...changes },
+})
 
 describe('step: 이동', () => {
   const open = parseLevel([
@@ -99,16 +114,11 @@ describe('step: 적의 이동', () => {
 })
 
 describe('step: 전투', () => {
-  const withPlayerHp = (state: GameState, hp: number): GameState => ({
-    ...state,
-    player: { ...state.player, hp },
-  })
-
   it('적 쪽으로 움직이면 자리는 그대로이고 적의 체력이 1 줄어든다', () => {
     const next = step(parseLevel(['.@e.']), move('right'))
 
     expect(next.player).toMatchObject({ x: 1, y: 0 })
-    expect(next.enemies).toEqual([{ x: 2, y: 0, hp: ENEMY_HP - 1 }])
+    expect(next.enemies).toMatchObject([{ x: 2, y: 0, hp: ENEMY_HP - 1 }])
   })
 
   it('공격한 적 하나만 체력이 줄어든다', () => {
@@ -129,7 +139,7 @@ describe('step: 전투', () => {
   it('턴이 끝날 때 바로 옆에 있는 적은 자리를 지키며 공격한다', () => {
     const next = step(parseLevel(['e.@']), move('left'))
 
-    expect(next.player).toEqual({ x: 1, y: 0, hp: PLAYER_HP - 1 })
+    expect(next.player).toMatchObject({ x: 1, y: 0, hp: PLAYER_HP - 1 })
     expect(next.enemies).toMatchObject([{ x: 0, y: 0 }])
   })
 
@@ -147,10 +157,72 @@ describe('step: 전투', () => {
   })
 
   it('체력은 0 아래로 내려가지 않고, 0이 되면 더 행동할 수 없다', () => {
-    const dead = step(withPlayerHp(parseLevel(['.e@e']), 1), move('right'))
+    const dead = step(withPlayer(parseLevel(['.e@e']), { hp: 1 }), move('right'))
 
     expect(dead.player.hp).toBe(0)
     expect(isGameOver(dead)).toBe(true)
     expect(step(dead, move('left'))).toBe(dead)
+  })
+})
+
+describe('step: 아이템', () => {
+  it('물약을 밟으면 체력이 차고 물약이 사라진다', () => {
+    const next = step(withPlayer(parseLevel(['@p']), { hp: 1 }), move('right'))
+
+    expect(next.player.hp).toBe(1 + POTION_HEAL)
+    expect(next.items).toEqual([])
+  })
+
+  it('물약으로 최대 체력을 넘지 않는다', () => {
+    const next = step(withPlayer(parseLevel(['@p']), { hp: PLAYER_HP - 1 }), move('right'))
+
+    expect(next.player.hp).toBe(PLAYER_HP)
+  })
+
+  it('체력이 가득 차 있으면 물약을 남겨 둔다', () => {
+    const next = step(parseLevel(['@p']), move('right'))
+
+    expect(next.player).toMatchObject({ x: 1, y: 0 })
+    expect(next.items).toHaveLength(1)
+  })
+
+  it('숫돌을 밟으면 공격력이 오르고, 그만큼 적의 체력을 더 깎는다', () => {
+    const sharpened = step(parseLevel(['@w']), move('right'))
+    expect(sharpened.player.attack).toBe(PLAYER_ATTACK + WHETSTONE_ATTACK)
+    expect(sharpened.items).toEqual([])
+
+    const strong = withPlayer(parseLevel(['@e.']), { attack: ENEMY_HP })
+    expect(step(strong, move('right')).enemies).toEqual([])
+  })
+})
+
+describe('step: 다음 지역', () => {
+  it('출구를 밟으면 체력과 공격력을 가지고 다른 컨셉의 다음 지역으로 간다', () => {
+    const before = withPlayer(parseLevel(['e@>']), { hp: 3, attack: 4 })
+    const next = step(before, move('right'))
+
+    expect(next.areaNumber).toBe(2)
+    expect(next.theme).not.toBe(before.theme)
+    // 옆에 적이 있었지만 출구로 나가는 턴에는 맞지 않는다.
+    expect(next.player).toMatchObject({ hp: 3, attack: 4 })
+    expect(next.enemies.every((enemy) => enemy.hp === enemyStats(2).hp)).toBe(true)
+  })
+
+  it('같은 시드로 같은 입력을 하면 다음 지역도 같다', () => {
+    const start = parseLevel(['@>'])
+
+    expect(step(start, move('right'))).toEqual(step(start, move('right')))
+    expect(step({ ...start, seed: 1 }, move('right')).map).not.toEqual(
+      step(start, move('right')).map,
+    )
+  })
+})
+
+describe('newGame', () => {
+  it('첫 지역에서 체력이 가득 찬 채로 시작한다', () => {
+    const state = newGame(1)
+
+    expect(state).toMatchObject({ seed: 1, areaNumber: 1, theme: 'cellar' })
+    expect(state.player).toMatchObject({ hp: PLAYER_HP, attack: PLAYER_ATTACK })
   })
 })

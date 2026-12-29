@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>픽셀 로그라이크</title>
-    <!-- 아이콘은 6단계에서 넣는다. 그 전까지 favicon.ico 404를 막는다. -->
+    <!-- 아이콘은 7단계에서 넣는다. 그 전까지 favicon.ico 404를 막는다. -->
     <link rel="icon" href="data:," />
     <style>
       html,
@@ -16,7 +16,8 @@
         background: #111111;
       }
 
-      #hp,
+      #legend,
+      #status,
       #seed,
       #game-over {
         position: fixed;
@@ -27,15 +28,22 @@
         font: 14px/1.4 system-ui, sans-serif;
       }
 
-      #hp {
+      #legend {
+        top: 4px;
+        left: 50%;
+        white-space: nowrap;
+        translate: -50% 0;
+      }
+
+      #status {
         left: 8px;
-        bottom: 8px;
-        font-size: 18px;
+        bottom: 4px;
+        font-size: 16px;
       }
 
       #seed {
         right: 8px;
-        bottom: 8px;
+        bottom: 4px;
       }
 
       #game-over {
@@ -51,9 +59,13 @@
   </head>
   <body>
     <div id="game"></div>
-    <p id="hp"></p>
+    <p id="legend">
+      <span style="color: #f0c040">■</span> 출구 · <span style="color: #e58ac0">■</span> 물약(체력
+      회복) · <span style="color: #7fb8ea">▬</span> 숫돌(공격력 증가)
+    </p>
+    <p id="status"></p>
     <a id="seed"></a>
-    <p id="game-over" hidden>쓰러졌습니다.<br />R 키를 누르면 처음부터 다시 시작합니다.</p>
+    <p id="game-over" hidden></p>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

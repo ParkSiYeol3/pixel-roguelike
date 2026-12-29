@@ -1,8 +1,12 @@
-import { distanceBetween, type GameMap, type Position, type Tile } from './map'
-import { createRng, randomInt, type Rng } from './rng'
-
-export const MAP_WIDTH = 40
-export const MAP_HEIGHT = 22
+import {
+  distanceBetween,
+  MAP_HEIGHT,
+  MAP_WIDTH,
+  type GameMap,
+  type Position,
+  type Tile,
+} from '../map'
+import { randomInt, type Rng } from '../rng'
 
 const ROOM_ATTEMPTS = 60
 const MAX_ROOMS = 9
@@ -17,20 +21,19 @@ export type Room = {
   readonly height: number
 }
 
-export type Dungeon = {
+export type Cellar = {
   readonly map: GameMap
   readonly rooms: readonly Room[]
 }
 
 /**
- * 같은 시드면 항상 같은 던전을 돌려준다.
+ * 성 지하: 방과 좁은 복도. 복도에서는 적과 한 마리씩 싸우게 된다.
  * 1. 전부 벽으로 채운다.
  * 2. 방을 랜덤한 자리에 놓아 보고, 다른 방과 겹치거나 붙으면 버린다.
  * 3. 새 방을 놓을 때마다 이미 있는 방 중 가장 가까운 방과 복도로 잇는다.
  *    모든 방이 앞선 방과 이어지므로 갈 수 없는 방이 생기지 않는다.
  */
-export function generateDungeon(seed: number): Dungeon {
-  const rng = createRng(seed)
+export function generateCellar(rng: Rng): Cellar {
   const tiles = Array.from({ length: MAP_HEIGHT }, () => Array<Tile>(MAP_WIDTH).fill('wall'))
   const rooms: Room[] = []
 
@@ -47,7 +50,7 @@ export function generateDungeon(seed: number): Dungeon {
   return { map: { width: MAP_WIDTH, height: MAP_HEIGHT, tiles }, rooms }
 }
 
-export function centerOf(room: Room): Position {
+function centerOf(room: Room): Position {
   return {
     x: room.x + Math.floor(room.width / 2),
     y: room.y + Math.floor(room.height / 2),

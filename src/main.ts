@@ -1,7 +1,6 @@
 import Phaser from 'phaser'
-import { MAP_HEIGHT, MAP_WIDTH } from './game/dungeon'
-import { newGame } from './game/newGame'
-import type { GameState } from './game/state'
+import { MAP_HEIGHT, MAP_WIDTH } from './game/map'
+import { newGame, type GameState } from './game/state'
 import { parseSeed } from './input/parseSeed'
 import { DungeonScene, TILE_SIZE } from './scenes/DungeonScene'
 
