@@ -22,6 +22,7 @@ const SOUNDS = {
   promote: { file: 'sfx_sounds_powerup2', volume: 0.3 },
   gameOver: { file: 'sfx_sounds_negative2', volume: 0.4 },
   card: { file: 'sfx_sounds_interaction25', volume: 0.35 },
+  locate: { file: 'sfx_sounds_fanfare2', volume: 0.4 },
   confirm: { file: 'sfx_menu_select1', volume: 0.25 },
 } satisfies Record<string, Sound>
 

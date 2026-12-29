@@ -60,6 +60,7 @@ export class DungeonScene extends Phaser.Scene {
     this.effects = new Effects(this, this.effectLayer)
     this.setMuted(loadFlag(() => localStorage, 'muted'))
     this.showState(this.startNewGame())
+    this.startArea()
 
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => this.handleKey(event))
   }
@@ -102,21 +103,29 @@ export class DungeonScene extends Phaser.Scene {
     const next = step(before, action)
     if (next === before) return
 
+    this.effects.unlocate()
     this.showState(next)
     this.showMovement(before)
     this.showEvents()
-    this.introduceEnemy()
+    if (next.areaNumber !== before.areaNumber) this.startArea()
   }
 
-  private introduceEnemy() {
-    if (showNewEnemy(this.state.enemies, () => this.dismissEncounter())) playSound(this, 'card', 150)
+  /** 처음 만나는 적이 있으면 먼저 소개하고, 카드를 모두 닫으면 주인공이 어디 있는지 알려 준다. */
+  private startArea() {
+    if (showNewEnemy(this.state.enemies, () => this.dismissEncounter())) {
+      playSound(this, 'card', 150)
+      return
+    }
+    this.effects.locate(this.state.player)
+    // 페이지를 연 직후에는 브라우저가 소리를 막는다. 그때 재생하면 첫 입력과 함께 뒤늦게 들린다.
+    if (!this.sound.locked) playSound(this, 'locate', 250)
   }
 
   private dismissEncounter() {
     if (!isEncounterOpen()) return
     closeEncounter()
     playSound(this, 'confirm')
-    this.introduceEnemy()
+    this.startArea()
   }
 
   /** 상태를 보고 처음부터 다시 그린다. 그래서 죽은 적이나 주운 아이템을 따로 지우지 않아도 된다. */
