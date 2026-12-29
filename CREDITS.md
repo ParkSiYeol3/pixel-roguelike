@@ -1,12 +1,14 @@
 # 출처
 
-이 게임에 쓴 그림과 글꼴의 출처다.
+이 게임에 쓴 그림, 글꼴, 효과음의 출처다.
 
 | 파일 | 이름 | 만든 사람 | 라이선스 | 받은 곳 |
 |---|---|---|---|---|
 | `public/tiles/dungeon.png` | Tiny Dungeon 1.0 | Kenney (www.kenney.nl) | CC0 1.0 | https://opengameart.org/content/tiny-dungeon |
 | `public/tiles/town.png` | Tiny Town 1.1 | Kenney (www.kenney.nl) | CC0 1.0 | https://opengameart.org/content/tiny-town |
+| `public/sounds/*.wav` | The Essential Retro Video Game Sound Effects Collection | Juhani Junkala | CC0 1.0 | https://opengameart.org/content/512-sound-effects-8-bit-style |
 | `public/fonts/Galmuri11-Bold.woff2` | 갈무리(Galmuri) 2.40.3 | Lee Minseo (quiple) | SIL OFL 1.1 | https://github.com/quiple/galmuri |
 
 - 두 타일 그림은 각 팩의 `Tilemap/tilemap_packed.png`를 고치지 않고 이름만 바꿔 넣었다.
 - 글꼴은 npm `galmuri` 패키지의 파일을 고치지 않고 넣었다. 라이선스 전문은 `public/fonts/Galmuri-LICENSE.txt`에 있다.
+- 효과음은 512개 중 17개를 고치지 않고 이름도 그대로 넣었다.
