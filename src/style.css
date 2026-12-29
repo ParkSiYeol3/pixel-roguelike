@@ -242,6 +242,13 @@ b {
   color: #c0cbdc;
 }
 
+/* 좁은 창에서는 자리가 모자라서, 전직해서 직업 설명이 길어지면 이미 익숙해진 아이템 설명을 숨긴다. */
+@media (max-width: 1279px) {
+  .growth:has(#promotion-pips[hidden]) + .legend {
+    display: none;
+  }
+}
+
 .overlay {
   position: fixed;
   inset: 0;
