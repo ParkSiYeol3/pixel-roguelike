@@ -22,3 +22,5 @@ export function enemyStats(areaNumber: number): { readonly hp: number; readonly 
 
 /** 지역의 적을 모두 잡으면 회복하는 체력 */
 export const CLEAR_HEAL = 4
+/** 적을 이만큼 잡으면 전직할 수 있다. */
+export const PROMOTION_KILLS = 7

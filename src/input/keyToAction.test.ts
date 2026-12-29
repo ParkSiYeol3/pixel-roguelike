@@ -25,6 +25,15 @@ describe('keyToAction', () => {
     expect(press(code)).toEqual({ type: 'move', direction })
   })
 
+  it('1, 2, 3 키는 순서대로 직업 선택이 된다', () => {
+    expect(['Digit1', 'Digit2', 'Digit3'].map((code) => press(code))).toEqual([
+      { type: 'promote', job: 'knight' },
+      { type: 'promote', job: 'lancer' },
+      { type: 'promote', job: 'warrior' },
+    ])
+    expect(press('Digit4')).toBeNull()
+  })
+
   it('쓰지 않는 키, 누르고 있는 반복 입력, 단축키는 무시한다', () => {
     expect(press('KeyQ')).toBeNull()
     expect(press('KeyW', { repeat: true })).toBeNull()

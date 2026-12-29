@@ -7,8 +7,10 @@ import {
   PLAYER_ATTACK,
   PLAYER_HP,
   POTION_HEAL,
+  PROMOTION_KILLS,
   WHETSTONE_ATTACK,
 } from './balance'
+import { attackTargets, type Job } from './job'
 import {
   distanceBetween,
   isSamePosition,
@@ -19,14 +21,19 @@ import {
 } from './map'
 import { findPath } from './path'
 
-export type Action = { readonly type: 'move'; readonly direction: Direction }
+export type Action =
+  | { readonly type: 'move'; readonly direction: Direction }
+  | { readonly type: 'promote'; readonly job: Job }
+
+/** 전직하기 전에는 job이 null이다. */
+export type Player = Actor & { readonly job: Job | null }
 
 /** enemies에는 살아 있는 적만, items에는 아직 줍지 않은 아이템만 들어 있다. */
 export type GameState = Omit<Area, 'start'> & {
   readonly seed: number
   /** 몇 번째 지역인지. 1부터 센다. */
   readonly areaNumber: number
-  readonly player: Actor
+  readonly player: Player
   /** 지금까지 잡은 적의 수 */
   readonly kills: number
 }
@@ -37,13 +44,18 @@ export function newGame(seed: number): GameState {
     ...area,
     seed,
     areaNumber: 1,
-    player: { ...start, hp: PLAYER_HP, attack: PLAYER_ATTACK },
+    player: { ...start, hp: PLAYER_HP, attack: PLAYER_ATTACK, job: null },
     kills: 0,
   }
 }
 
 export function isGameOver(state: GameState): boolean {
   return state.player.hp <= 0
+}
+
+/** 전직할 직업을 고를 차례인지. 고를 때까지 다른 행동은 할 수 없다. */
+export function canPromote({ player, kills }: GameState): boolean {
+  return player.hp > 0 && player.job === null && kills >= PROMOTION_KILLS
 }
 
 /**
@@ -53,7 +65,11 @@ export function isGameOver(state: GameState): boolean {
  */
 export function step(state: GameState, action: Action): GameState {
   if (isGameOver(state)) return state
-  return moveOrAttack(state, action.direction)
+  if (canPromote(state) !== (action.type === 'promote')) return state
+
+  return action.type === 'promote'
+    ? { ...state, player: { ...state.player, job: action.job } }
+    : moveOrAttack(state, action.direction)
 }
 
 /**
@@ -65,9 +81,10 @@ function moveOrAttack(state: GameState, direction: Direction): GameState {
   const front = neighborAt(player, direction)
   if (!isWalkable(map, front)) return state
 
-  if (enemies.some((enemy) => isSamePosition(enemy, front))) {
+  const targets = attackTargets(player.job, player, direction, enemies)
+  if (targets.length > 0) {
     const hit = enemies.map((enemy) =>
-      isSamePosition(enemy, front) ? hurt(enemy, player.attack) : enemy,
+      targets.includes(enemy) ? hurt(enemy, player.attack) : enemy,
     )
     return finishTurn(state, { ...state, enemies: hit.filter(isAlive) })
   }
@@ -94,7 +111,7 @@ function finishTurn(before: GameState, acted: GameState): GameState {
   }
 }
 
-/** 체력, 공격력, 잡은 수는 그대로 가지고 다음 지역으로 간다. */
+/** 체력, 공격력, 직업, 잡은 수는 그대로 가지고 다음 지역으로 간다. */
 function enterNextArea({ seed, areaNumber, theme, player, kills }: GameState): GameState {
   const next = areaNumber + 1
   const { start, ...area } = createArea(seed, next, theme)
@@ -109,7 +126,7 @@ function hurt<T extends Actor>(actor: T, damage: number): T {
   return { ...actor, hp: Math.max(0, actor.hp - damage) }
 }
 
-function heal(player: Actor, amount: number): Actor {
+function heal(player: Player, amount: number): Player {
   return { ...player, hp: Math.min(PLAYER_HP, player.hp + amount) }
 }
 
@@ -132,7 +149,7 @@ function takeItems(state: GameState): GameState {
   }
 }
 
-function applyItem(player: Actor, item: Item): Actor {
+function applyItem(player: Player, item: Item): Player {
   switch (item.kind) {
     case 'potion':
       return heal(player, POTION_HEAL)
@@ -156,7 +173,11 @@ function runEnemyTurn(state: GameState): GameState {
 
     if (!next || path.length > ENEMY_SIGHT) return
     if (path.length === 1) {
-      player = hurt(player, enemy.attack)
+      // 기사는 여럿이 때려도 한 턴에 한 번만 다치고, 때린 적 모두에게 반격한다.
+      const isKnight = player.job === 'knight'
+      const isAlreadyHurt = player.hp < state.player.hp
+      if (!isKnight || !isAlreadyHurt) player = hurt(player, enemy.attack)
+      if (isKnight) acted[i] = hurt(enemy, player.attack)
       return
     }
     // 다른 적이 있는 칸에는 들어가지 않는다.
@@ -164,5 +185,5 @@ function runEnemyTurn(state: GameState): GameState {
     acted[i] = moveTo(enemy, next)
   })
 
-  return { ...state, player, enemies: acted }
+  return { ...state, player, enemies: acted.filter(isAlive) }
 }

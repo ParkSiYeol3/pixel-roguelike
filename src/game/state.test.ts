@@ -6,17 +6,19 @@ import {
   PLAYER_ATTACK,
   PLAYER_HP,
   POTION_HEAL,
+  PROMOTION_KILLS,
   WHETSTONE_ATTACK,
 } from './balance'
+import { JOBS, type Job } from './job'
 import { parseLevel } from './level'
 import type { Direction } from './map'
-import { isGameOver, newGame, step, type GameState } from './state'
+import { canPromote, isGameOver, newGame, step, type GameState, type Player } from './state'
 
 const ENEMY_HP = enemyStats(1).hp
 
 const move = (direction: Direction) => ({ type: 'move', direction }) as const
 
-const withPlayer = (state: GameState, changes: { hp?: number; attack?: number }): GameState => ({
+const withPlayer = (state: GameState, changes: Partial<Player>): GameState => ({
   ...state,
   player: { ...state.player, ...changes },
 })
@@ -243,6 +245,106 @@ describe('step: 적을 잡은 보상', () => {
   })
 })
 
+describe('step: 전직', () => {
+  const ready = { ...parseLevel(['e..@.']), kills: PROMOTION_KILLS }
+
+  it('정해진 수만큼 잡으면 고를 수 있다', () => {
+    expect(canPromote({ ...ready, kills: PROMOTION_KILLS - 1 })).toBe(false)
+    expect(canPromote(ready)).toBe(true)
+    expect(canPromote(withPlayer(ready, { hp: 0 }))).toBe(false)
+  })
+
+  it('고르기 전에는 움직일 수 없고, 고르는 동안 적은 움직이지 않는다', () => {
+    expect(step(ready, move('right'))).toBe(ready)
+
+    const promoted = step(ready, { type: 'promote', job: 'lancer' })
+    expect(promoted.player.job).toBe('lancer')
+    expect(promoted.enemies).toEqual(ready.enemies)
+    expect(step(promoted, move('right')).player).toMatchObject({ x: 4, y: 0 })
+  })
+
+  it('아직 때가 아니거나 이미 전직했으면 고를 수 없다', () => {
+    const early = { ...ready, kills: 0 }
+    const knight = withPlayer(ready, { job: 'knight' })
+
+    expect(step(early, { type: 'promote', job: 'warrior' })).toBe(early)
+    expect(step(knight, { type: 'promote', job: 'warrior' })).toBe(knight)
+  })
+
+  it('직업과 잡은 수는 다음 지역에서도 이어진다', () => {
+    const next = step({ ...withPlayer(parseLevel(['@>']), { job: 'warrior' }), kills: 9 }, move('right'))
+
+    expect(next).toMatchObject({ areaNumber: 2, kills: 9, player: { job: 'warrior' } })
+  })
+})
+
+describe('step: 직업', () => {
+  const as = (job: Job | null, rows: string[], changes: Partial<Player> = {}) =>
+    withPlayer(parseLevel(rows), { job, ...changes })
+  const hpOf = (state: GameState) => state.enemies.map((enemy) => enemy.hp)
+
+  it('기사: 때린 적 모두에게 반격하고, 한 턴에 한 번만 다친다', () => {
+    const rows = ['.e.', 'e@.', '...']
+
+    // 위의 적을 공격한 뒤 위와 왼쪽의 적에게 맞는다.
+    const knight = step(as('knight', rows), move('up'))
+    expect(knight.player.hp).toBe(PLAYER_HP - 1)
+    // 위의 적은 공격과 반격을 모두 맞아 사라지고, 왼쪽 적은 반격만 맞는다.
+    expect(hpOf(knight)).toEqual([ENEMY_HP - PLAYER_ATTACK])
+    expect(knight.kills).toBe(1)
+
+    const beginner = step(as(null, rows), move('up'))
+    expect(beginner.player.hp).toBe(PLAYER_HP - 2)
+  })
+
+  it('기사: 반격으로 마지막 적을 잡아도 쓰러졌으면 회복하지 않는다', () => {
+    const dead = step(as('knight', ['@e'], { hp: 1 }), move('right'))
+
+    expect(dead).toMatchObject({ enemies: [], items: [], player: { hp: 0 } })
+    expect(isGameOver(dead)).toBe(true)
+  })
+
+  it('창병: 두 칸 앞의 적을 제자리에서 찌른다', () => {
+    const lancer = step(as('lancer', ['@.e']), move('right'))
+    expect(lancer.player).toMatchObject({ x: 0, y: 0 })
+    expect(hpOf(lancer)).toEqual([ENEMY_HP - PLAYER_ATTACK])
+
+    expect(step(as(null, ['@.e']), move('right')).player).toMatchObject({ x: 1, y: 0 })
+  })
+
+  it('창병: 바로 앞에 적이 있으면 앞의 적만 찌르고, 벽 너머나 세 칸 앞은 찌르지 못한다', () => {
+    expect(hpOf(step(as('lancer', ['@ee']), move('right')))).toEqual([
+      ENEMY_HP - PLAYER_ATTACK,
+      ENEMY_HP,
+    ])
+
+    const wall = as('lancer', ['@#e'])
+    expect(step(wall, move('right'))).toBe(wall)
+    expect(step(as('lancer', ['@..e']), move('right')).player).toMatchObject({ x: 1, y: 0 })
+  })
+
+  it('전사: 공격하면 대각선까지 주변의 적을 모두 때린다', () => {
+    const rows = ['e.e.', '.@e.', '....', '...e']
+    const attack = { attack: ENEMY_HP }
+
+    // 두 칸 떨어진 오른쪽 아래 적만 남는다.
+    expect(step(as('warrior', rows, attack), move('right')).kills).toBe(3)
+    expect(step(as(null, rows, attack), move('right')).kills).toBe(1)
+  })
+
+  it('전사: 앞에 적이 없으면 옆에 적이 있어도 움직인다', () => {
+    expect(step(as('warrior', ['e@.']), move('right')).player).toMatchObject({ x: 2, y: 0 })
+  })
+
+  it.each(JOBS)('%s: 받은 상태를 고치지 않는다', (job) => {
+    const before = as(job, ['eee', 'e@e', 'eee'])
+    const copy = structuredClone(before)
+    step(before, move('right'))
+
+    expect(before).toEqual(copy)
+  })
+})
+
 describe('step: 다음 지역', () => {
   it('출구를 밟으면 체력과 공격력을 가지고 다른 컨셉의 다음 지역으로 간다', () => {
     const before = withPlayer(parseLevel(['e@>']), { hp: 3, attack: 4 })
@@ -270,6 +372,6 @@ describe('newGame', () => {
     const state = newGame(1)
 
     expect(state).toMatchObject({ seed: 1, areaNumber: 1, theme: 'cellar', kills: 0 })
-    expect(state.player).toMatchObject({ hp: PLAYER_HP, attack: PLAYER_ATTACK })
+    expect(state.player).toMatchObject({ hp: PLAYER_HP, attack: PLAYER_ATTACK, job: null })
   })
 })

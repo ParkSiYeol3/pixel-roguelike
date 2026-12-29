@@ -1,7 +1,7 @@
 import type { Actor, Item } from './area'
 import { enemyStats, PLAYER_ATTACK, PLAYER_HP } from './balance'
 import type { Position, Tile } from './map'
-import type { GameState } from './state'
+import type { GameState, Player } from './state'
 
 /**
  * 글자로 그린 맵을 첫 지역의 게임 상태로 바꾼다.
@@ -10,7 +10,7 @@ import type { GameState } from './state'
  */
 export function parseLevel(rows: readonly string[]): GameState {
   const width = rows[0]?.length ?? 0
-  let player: Actor | undefined
+  let player: Player | undefined
   const enemies: Actor[] = []
   const items: Item[] = []
   let exit: Position = { x: -1, y: -1 }
@@ -26,7 +26,7 @@ export function parseLevel(rows: readonly string[]): GameState {
         case '.':
           return 'floor'
         case '@':
-          player = { x, y, hp: PLAYER_HP, attack: PLAYER_ATTACK }
+          player = { x, y, hp: PLAYER_HP, attack: PLAYER_ATTACK, job: null }
           return 'floor'
         case 'e':
           enemies.push({ x, y, ...enemyStats(1) })
