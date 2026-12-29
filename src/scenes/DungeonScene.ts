@@ -65,7 +65,6 @@ export class DungeonScene extends Phaser.Scene {
     const size = { frameWidth: TILE_SIZE, frameHeight: TILE_SIZE }
     this.load.spritesheet('dungeon', '/tiles/dungeon.png', size)
     this.load.spritesheet('town', '/tiles/town.png', size)
-    loadSounds(this)
   }
 
   /** 처음 열 때와 다시 시작할 때(scene.restart) 불린다. */
@@ -83,6 +82,7 @@ export class DungeonScene extends Phaser.Scene {
     this.previousBest = loadBestArea(() => localStorage)
     this.showState(this.startNewGame())
     this.startArea()
+    loadSounds(this)
 
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => this.handleKey(event))
   }

@@ -81,6 +81,23 @@ b {
   color: var(--muted);
 }
 
+/* 지역이 정해지기 전에는 막대에 보여 줄 내용이 없다. */
+body:not([data-theme]) .bar {
+  visibility: hidden;
+}
+
+#loading {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: var(--pixel-large);
+}
+
+body[data-theme] #loading {
+  display: none;
+}
+
 /* 그림 한 칸은 16px이고, --scale배로 키운다. */
 .sprite {
   --scale: 1;

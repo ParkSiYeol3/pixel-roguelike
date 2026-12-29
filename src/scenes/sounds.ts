@@ -29,13 +29,18 @@ const SOUNDS = {
 
 export type SoundName = keyof typeof SOUNDS
 
+/** 소리를 다 받을 때까지 기다리면 게임이 늦게 시작되므로, 맵을 먼저 보여 준 다음에 부른다. */
 export function loadSounds(scene: Phaser.Scene) {
   for (const [name, { file }] of Object.entries(SOUNDS)) {
-    scene.load.audio(name, `/sounds/${file}.wav`)
+    // 다시 시작할 때는 이미 받아 두었다.
+    if (!scene.cache.audio.exists(name)) scene.load.audio(name, `/sounds/${file}.wav`)
   }
+  scene.load.start()
 }
 
 export function playSound(scene: Phaser.Scene, name: SoundName, delayMs = 0) {
+  // 아직 받지 못한 소리는 건너뛴다.
+  if (!scene.cache.audio.exists(name)) return
   scene.sound.play(name, {
     volume: SOUNDS[name].volume,
     delay: delayMs / 1000,
