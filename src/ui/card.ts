@@ -36,11 +36,8 @@ export function createCard(content: CardContent, onClick: () => void): HTMLButto
   card.classList.toggle('advanced', content.isAdvanced ?? false)
   card.addEventListener('click', onClick)
 
-  const banner = createBlock('card-banner')
-  banner.append(...content.tiles.map((tile) => createSprite(tile)))
-
   card.append(
-    banner,
+    createBanner(content.tiles),
     createBlock('card-title', content.title),
     createBlock('card-subtitle', content.subtitle),
     createDiagram(content.diagram),
@@ -48,6 +45,13 @@ export function createCard(content: CardContent, onClick: () => void): HTMLButto
     createBlock('key', content.keyLabel),
   )
   return card
+}
+
+/** 깃발 모양 배경 위에 그림을 크게 그린다. */
+export function createBanner(tiles: readonly number[]): HTMLElement {
+  const banner = createBlock('card-banner')
+  banner.append(...tiles.map((tile) => createSprite(tile)))
+  return banner
 }
 
 /** 같은 내용이 설명에 있어서 화면 낭독기에는 읽히지 않게 한다. */
@@ -61,7 +65,7 @@ function createDiagram(rows: readonly string[]): HTMLElement {
   return grid
 }
 
-function createBlock(className: string, text = ''): HTMLElement {
+export function createBlock(className: string, text = ''): HTMLElement {
   const element = document.createElement('span')
   element.className = className
   element.textContent = text

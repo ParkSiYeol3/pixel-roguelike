@@ -99,4 +99,4 @@ export const JOB_INFO: Record<Job, JobInfo> = {
 }
 
 /** 전직하기 전의 모습 */
-export const BEGINNER_TILE = 85
+export const BEGINNER = { name: '모험가', weapon: '맨손', bodyTile: 85 }

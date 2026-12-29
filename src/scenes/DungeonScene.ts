@@ -12,12 +12,13 @@ import {
   type GameState,
 } from '../game/state'
 import { isConfirmKey, isMuteKey, isRestartKey, keyToAction } from '../input/keyToAction'
-import { updateBestArea } from '../storage/bestArea'
+import { loadBestArea, updateBestArea } from '../storage/bestArea'
 import { loadFlag, saveFlag } from '../storage/flags'
 import { closeEncounter, isEncounterOpen, showNewEnemy } from '../ui/encounter'
 import { drawHud, drawMute } from '../ui/hud'
-import { BEGINNER_TILE, JOB_INFO } from '../ui/jobInfo'
+import { BEGINNER, JOB_INFO } from '../ui/jobInfo'
 import { drawJobPicker } from '../ui/jobPicker'
+import { drawResult } from '../ui/result'
 import { EFFECT_COLORS, Effects } from './effects'
 import { paintMap } from './paintMap'
 import { loadSounds, playSound, soundOf } from './sounds'
@@ -38,6 +39,8 @@ type Container = Phaser.GameObjects.Container
 /** 상태를 화면에 그리고 입력을 step에 넘긴다. 규칙은 여기에 두지 않는다. */
 export class DungeonScene extends Phaser.Scene {
   private state!: GameState
+  /** 이번 판을 시작하기 전의 최고 기록. 결과 화면에서 새 기록인지 알려 줄 때 쓴다. */
+  private previousBest = 0
   private paintedMap: GameMap | null = null
   private mapLayer!: Container
   /** 턴마다 바뀌는 것(출구, 아이템, 적, 플레이어) */
@@ -66,6 +69,7 @@ export class DungeonScene extends Phaser.Scene {
     this.effectLayer = this.add.container()
     this.effects = new Effects(this, this.effectLayer)
     this.setMuted(loadFlag(() => localStorage, 'muted'))
+    this.previousBest = loadBestArea(() => localStorage)
     this.showState(this.startNewGame())
     this.startArea()
 
@@ -156,7 +160,7 @@ export class DungeonScene extends Phaser.Scene {
     })
 
     const job = player.job && JOB_INFO[player.job]
-    const body = { sheet: 'dungeon', frame: job?.bodyTile ?? BEGINNER_TILE } as const
+    const body = { sheet: 'dungeon', frame: (job ?? BEGINNER).bodyTile } as const
     this.playerSprite = this.addThing(player, body)
     if (job) {
       const weapon = this.tile({ sheet: 'dungeon', frame: job.weaponTile }).setX(9)
@@ -167,6 +171,7 @@ export class DungeonScene extends Phaser.Scene {
 
     drawHud(state, updateBestArea(() => localStorage, areaNumber))
     drawJobPicker(state, (job) => this.play({ type: 'promote', job }))
+    drawResult(state, this.previousBest)
   }
 
   /** 자리가 바뀐 캐릭터를 원래 자리에서 새 자리로 미끄러지게 한다. */

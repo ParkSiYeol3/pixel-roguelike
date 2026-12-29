@@ -1,4 +1,3 @@
-import type { Theme } from '../game/area'
 import {
   CLEAR_HEAL,
   enemyKinds,
@@ -8,11 +7,10 @@ import {
   WHETSTONE_ATTACK,
 } from '../game/balance'
 import { isDoubled, isFirstJob, type SecondJob } from '../game/job'
-import { isGameOver, type GameState, type Player } from '../game/state'
-import { BEGINNER_TILE, JOB_INFO } from './jobInfo'
+import type { GameState, Player } from '../game/state'
+import { BEGINNER, JOB_INFO } from './jobInfo'
+import { THEME_NAMES } from './names'
 import { setSprite } from './sprite'
-
-const THEME_NAMES: Record<Theme, string> = { cellar: '성 지하', forest: '숲', cave: '동굴' }
 
 const DANGER_HP = 3
 
@@ -22,6 +20,7 @@ const find = (selector: string) => document.querySelector<HTMLElement>(selector)
 export function drawHud(state: GameState, bestArea: number) {
   const { areaNumber, theme, player, enemies, kills } = state
   const job = player.job && JOB_INFO[player.job]
+  const { name, bodyTile } = job ?? BEGINNER
 
   // 배경색을 지역에 맞춰서 맵과 페이지가 이어져 보이게 한다.
   document.body.dataset.theme = theme
@@ -34,8 +33,8 @@ export function drawHud(state: GameState, bestArea: number) {
   drawPips(find('#enemy-pips'), enemies.length, enemyKinds(areaNumber).length)
   find('#goal').textContent = goalOf(state)
 
-  setSprite(find('#portrait'), job?.bodyTile ?? BEGINNER_TILE)
-  find('#job-title').textContent = job?.name ?? '모험가'
+  setSprite(find('#portrait'), bodyTile)
+  find('#job-title').textContent = name
   drawPips(find('#hearts'), player.hp, PLAYER_HP)
   find('#hp').textContent = `${player.hp} / ${PLAYER_HP}`
   find('#attack').textContent = String(player.attack)
@@ -53,13 +52,6 @@ export function drawHud(state: GameState, bestArea: number) {
 
   // 체력이 얼마 남지 않으면 화면 가장자리를 붉게 한다.
   document.body.toggleAttribute('data-danger', player.hp > 0 && player.hp <= DANGER_HP)
-
-  find('#game-over').hidden = !isGameOver(state)
-  find('#result').textContent = [
-    `${areaNumber}번째 지역(${THEME_NAMES[theme]})`,
-    job?.name ?? '모험가',
-    `잡은 적 ${kills}마리`,
-  ].join(' · ')
 }
 
 const left = (goal: number, count: number) => Math.max(0, goal - count)

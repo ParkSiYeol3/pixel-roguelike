@@ -373,7 +373,8 @@ a:focus-visible {
 }
 
 #job-cards,
-#encounter-card {
+#encounter-card,
+#result-card {
   display: flex;
   gap: 16px;
   margin-top: 24px;
@@ -391,7 +392,7 @@ a:focus-visible {
   transition: translate 120ms ease-out;
 }
 
-.card:hover,
+.card:is(button):hover,
 .card:focus-visible {
   translate: 0 -8px;
 }
@@ -407,6 +408,10 @@ a:focus-visible {
 
 .card[data-look='warrior'] {
   --look: var(--red);
+}
+
+.card[data-look='beginner'] {
+  --look: var(--line);
 }
 
 .card[data-look='bat'] {
@@ -509,6 +514,66 @@ a:focus-visible {
   flex: 1;
   padding: 0 16px;
   color: #c0cbdc;
+}
+
+/* 결과 카드. 쓰러지는 모습을 보여 준 다음에 올라온다. */
+.card.result {
+  width: 288px;
+  gap: 4px;
+  animation-delay: 550ms;
+}
+
+.route {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.route-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 56px;
+  color: #c0cbdc;
+}
+
+.route-step .sprite {
+  --scale: 2;
+}
+
+.route-step:last-child {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* 픽셀 모양의 오른쪽 화살표 */
+.route-arrow {
+  width: 8px;
+  height: 12px;
+  background: var(--gold);
+  clip-path: polygon(0 0, 4px 0, 4px 4px, 8px 4px, 8px 8px, 4px 8px, 4px 12px, 0 12px);
+}
+
+.result-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  align-self: stretch;
+  min-height: 28px;
+  margin: 0 20px;
+  border-top: 2px solid var(--panel);
+}
+
+.result-row span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.result-row .highlight {
+  color: var(--gold);
+  font-weight: 600;
 }
 
 #restart {

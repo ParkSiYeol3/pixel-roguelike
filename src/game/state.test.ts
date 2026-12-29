@@ -667,6 +667,9 @@ describe('step: 일어난 일(events)', () => {
 
     const dead = step(withPlayer(parseLevel(['.@e']), { hp: 1 }), move('right'))
     expect(typesOf(dead).at(-1)).toBe('gameOver')
+    // 결과 화면에서 누구에게 쓰러졌는지 보여 줄 때 쓴다.
+    const bitten = step(withPlayer(parseLevel(['.@b']), { hp: 1, attack: 0 }), move('right'))
+    expect(bitten.events).toContainEqual({ type: 'enemyAttack', id: 0, kind: 'bat', damage: 1 })
   })
 })
 

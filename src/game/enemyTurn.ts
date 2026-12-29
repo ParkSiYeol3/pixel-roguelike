@@ -43,7 +43,7 @@ export function runEnemyTurn(state: GameState, events: GameEvent[]): GameState {
     const damage = isCovered || isBlocked ? 0 : enemy.attack
     const attacker = { ...enemy, isResting }
     player = hurt(player, damage)
-    events.push({ type: 'enemyAttack', id: enemy.id, damage })
+    events.push({ type: 'enemyAttack', id: enemy.id, kind: enemy.kind, damage })
     enemies[i] = isKnight ? hurtEnemy(attacker, player.attack, events) : attacker
     return false
   }
