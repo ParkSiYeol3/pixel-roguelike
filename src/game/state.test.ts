@@ -22,7 +22,7 @@ import {
   type Player,
 } from './state'
 
-const ENEMY_HP = enemyStats(1).hp
+const ENEMY_HP = enemyStats(1, 'grunt').hp
 
 const move = (direction: Direction) => ({ type: 'move', direction }) as const
 
@@ -354,6 +354,116 @@ describe('step: 직업', () => {
   })
 })
 
+describe('step: 박쥐', () => {
+  it('한 턴에 두 칸을 난다', () => {
+    const next = step(parseLevel(['b.....@.']), move('right'))
+
+    expect(next.enemies).toMatchObject([{ x: 2, y: 0 }])
+    expect(next.player.hp).toBe(PLAYER_HP)
+  })
+
+  it('두 칸 앞에 있으면 다가와서 바로 문다', () => {
+    const next = step(parseLevel(['b..@.']), move('left'))
+
+    expect(next.enemies).toMatchObject([{ x: 1, y: 0 }])
+    expect(next.player.hp).toBe(PLAYER_HP - 1)
+  })
+
+  it('세 칸 앞에 있으면 두 칸을 날아와도 물지 못한다', () => {
+    const next = step(parseLevel(['b.@.']), move('right'))
+
+    expect(next.enemies).toMatchObject([{ x: 2, y: 0 }])
+    expect(next.player.hp).toBe(PLAYER_HP)
+  })
+
+  it('바로 옆에 있어도 한 턴에 한 번만 문다', () => {
+    expect(step(parseLevel(['b@.']), move('right')).player.hp).toBe(PLAYER_HP - 1)
+    expect(step(parseLevel(['b.@']), move('left')).player.hp).toBe(PLAYER_HP - 1)
+  })
+})
+
+describe('step: 외눈 거인', () => {
+  const OGRE = enemyStats(1, 'ogre')
+
+  it('한 칸 다가온 다음 턴은 쉰다', () => {
+    const first = step(parseLevel(['o....@..']), move('right'))
+    expect(first.enemies).toMatchObject([{ x: 1, isResting: true }])
+
+    const second = step(first, move('right'))
+    expect(second.enemies).toMatchObject([{ x: 1, isResting: false }])
+  })
+
+  it('공격한 다음 턴은 쉬어서, 두 턴에 한 번만 때린다', () => {
+    const first = step(parseLevel(['o@']), move('left'))
+    expect(first.player.hp).toBe(PLAYER_HP - OGRE.attack)
+    expect(first.enemies).toMatchObject([{ hp: OGRE.hp - PLAYER_ATTACK, isResting: true }])
+
+    const second = step(first, move('left'))
+    expect(second.player.hp).toBe(PLAYER_HP - OGRE.attack)
+    expect(second.enemies).toMatchObject([{ isResting: false }])
+  })
+
+  it('멀리 있으면 쉬는 차례로 바뀌지 않는다', () => {
+    const next = step(parseLevel([`o${'.'.repeat(ENEMY_SIGHT)}@.`]), move('right'))
+
+    expect(next.enemies).toMatchObject([{ x: 0, isResting: false }])
+  })
+})
+
+describe('step: 일어난 일(events)', () => {
+  const typesOf = (state: GameState) => state.events.map(({ type }) => type)
+
+  it('움직이기만 하면 step 하나이고, 지난 턴의 일은 남지 않는다', () => {
+    const first = step(parseLevel(['.@e']), move('right'))
+    expect(typesOf(first)).toEqual(['playerAttack', 'enemyHurt', 'enemyAttack'])
+
+    expect(typesOf(step(parseLevel(['@..']), move('right')))).toEqual(['step'])
+    expect(typesOf(step(first, move('left')))).toEqual(['step'])
+  })
+
+  it('마지막 적을 잡으면 쓰러진 자리와 회복한 양까지 순서대로 담긴다', () => {
+    const next = step(
+      withPlayer(parseLevel(['@e']), { attack: ENEMY_HP, hp: PLAYER_HP - 1 }),
+      move('right'),
+    )
+
+    expect(next.events).toEqual([
+      { type: 'playerAttack', direction: 'right' },
+      { type: 'enemyHurt', id: 0, x: 1, y: 0, damage: ENEMY_HP },
+      { type: 'enemyDeath', kind: 'grunt', x: 1, y: 0 },
+      { type: 'clear' },
+      { type: 'heal', amount: 1 },
+    ])
+  })
+
+  it('기사가 막은 공격은 피해가 0이고, 반격당한 적도 담긴다', () => {
+    const next = step(withPlayer(parseLevel(['e@.', '#e#']), { job: 'knight' }), move('left'))
+    const attacks = next.events.filter((event) => event.type === 'enemyAttack')
+
+    expect(attacks.map(({ damage }) => damage)).toEqual([1, 0])
+    // 공격과 반격을 모두 맞은 왼쪽 적은 두 번, 아래 적은 반격으로 한 번 다친다.
+    expect(typesOf(next).filter((type) => type === 'enemyHurt')).toHaveLength(3)
+  })
+
+  it('아이템, 전직, 다음 지역, 쓰러짐도 담긴다', () => {
+    expect(typesOf(step(withPlayer(parseLevel(['@p']), { hp: 1 }), move('right')))).toEqual([
+      'step',
+      'takeItem',
+      'heal',
+    ])
+    expect(typesOf(step(parseLevel(['@w']), move('right')))).toEqual(['step', 'takeItem'])
+    expect(typesOf(step(parseLevel(['@>']), move('right')))).toEqual(['step', 'enterArea'])
+
+    const ready = { ...parseLevel(['@.']), kills: PROMOTION_KILLS }
+    expect(step(ready, { type: 'promote', job: 'knight' }).events).toEqual([
+      { type: 'promote', job: 'knight' },
+    ])
+
+    const dead = step(withPlayer(parseLevel(['.@e']), { hp: 1 }), move('right'))
+    expect(typesOf(dead).at(-1)).toBe('gameOver')
+  })
+})
+
 describe('step: 다음 지역', () => {
   it('출구를 밟으면 체력과 공격력을 가지고 다른 컨셉의 다음 지역으로 간다', () => {
     const before = withPlayer(parseLevel(['e@>']), { hp: 3, attack: 4 })
@@ -363,7 +473,7 @@ describe('step: 다음 지역', () => {
     expect(next.theme).not.toBe(before.theme)
     // 옆에 적이 있었지만 출구로 나가는 턴에는 맞지 않는다.
     expect(next.player).toMatchObject({ hp: 3, attack: 4 })
-    expect(next.enemies.every((enemy) => enemy.hp === enemyStats(2).hp)).toBe(true)
+    expect(next.enemies.every(({ kind, hp }) => hp === enemyStats(2, kind).hp)).toBe(true)
   })
 
   it('같은 시드로 같은 입력을 하면 다음 지역도 같다', () => {

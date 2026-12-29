@@ -1,3 +1,5 @@
+import type { EnemyKind } from './enemy'
+
 // 난이도를 정하는 숫자를 모아 둔다. 값은 가상 플레이어를 돌려 보고 정했다(DEVLOG 참고).
 
 export const PLAYER_HP = 10
@@ -16,8 +18,28 @@ export const POTION_HEAL = 4
 export const WHETSTONE_ATTACK = 1
 
 /** 지역을 지날수록 적이 강해진다. areaNumber는 1부터 센다. */
-export function enemyStats(areaNumber: number): { readonly hp: number; readonly attack: number } {
-  return { hp: 2 * areaNumber, attack: 1 + Math.floor((areaNumber - 1) / 4) }
+export function enemyStats(
+  areaNumber: number,
+  kind: EnemyKind,
+): { readonly hp: number; readonly attack: number } {
+  const attack = 1 + Math.floor((areaNumber - 1) / 4)
+
+  switch (kind) {
+    case 'grunt':
+      return { hp: 2 * areaNumber, attack }
+    case 'bat':
+      return { hp: areaNumber, attack }
+    case 'ogre':
+      return { hp: 3 * areaNumber, attack: attack + 1 }
+  }
+}
+
+/** 지역에 나오는 적들. 하나씩 익힐 수 있게 박쥐는 2번째, 외눈 거인은 3번째 지역부터 나온다. */
+export function enemyKinds(areaNumber: number): readonly EnemyKind[] {
+  const special: EnemyKind[] = []
+  if (areaNumber >= 2) special.push('bat')
+  if (areaNumber >= 3) special.push('ogre')
+  return [...special, ...Array<EnemyKind>(ENEMY_COUNT - special.length).fill('grunt')]
 }
 
 /** 지역의 적을 모두 잡으면 회복하는 체력 */

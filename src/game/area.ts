@@ -1,9 +1,10 @@
 import {
   ENEMY_COUNT,
   ENEMY_SIGHT,
-  enemyStats,
+  enemyKinds,
   POTION_COUNT,
 } from './balance'
+import { createEnemy, type Enemy } from './enemy'
 import { distanceBetween, type GameMap, type Position } from './map'
 import { generateCave } from './maps/cave'
 import { generateCellar } from './maps/cellar'
@@ -31,7 +32,7 @@ export type Area = {
   readonly map: GameMap
   readonly start: Position
   readonly exit: Position
-  readonly enemies: readonly Actor[]
+  readonly enemies: readonly Enemy[]
   readonly items: readonly Item[]
 }
 
@@ -67,12 +68,14 @@ export function createArea(seed: number, areaNumber: number, previousTheme?: The
     8,
   )
 
+  const kinds = enemyKinds(areaNumber)
+
   return {
     theme,
     map,
     start,
     exit,
-    enemies: enemySpots.map((spot) => ({ ...spot, ...enemyStats(areaNumber) })),
+    enemies: enemySpots.map((spot, i) => createEnemy(i, kinds[i]!, areaNumber, spot)),
     items: itemSpots.map((spot) => ({ ...spot, kind: 'potion' })),
   }
 }

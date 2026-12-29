@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createArea, type Theme } from './area'
-import { ENEMY_COUNT, ENEMY_SIGHT, enemyStats, POTION_COUNT } from './balance'
+import { ENEMY_COUNT, ENEMY_SIGHT, enemyKinds, enemyStats, POTION_COUNT } from './balance'
 import { isWalkable } from './map'
 import { findPath } from './path'
 
@@ -30,7 +30,9 @@ describe('createArea', () => {
       const countCells = (cells: typeof spots) => new Set(cells.map(({ x, y }) => `${x},${y}`)).size
 
       expect(enemies).toHaveLength(ENEMY_COUNT)
-      expect(enemies.every(({ hp }) => hp === enemyStats(3).hp)).toBe(true)
+      expect(enemies.map(({ kind }) => kind)).toEqual(enemyKinds(3))
+      expect(enemies.every(({ kind, hp }) => hp === enemyStats(3, kind).hp)).toBe(true)
+      expect(new Set(enemies.map(({ id }) => id)).size).toBe(ENEMY_COUNT)
       // 숫돌은 바닥에 놓이지 않고, 마지막 적이 떨어뜨린다.
       expect(items.map(({ kind }) => kind)).toEqual(Array(POTION_COUNT).fill('potion'))
       expect([...spots, ...items].every((cell) => isWalkable(map, cell))).toBe(true)
@@ -47,5 +49,16 @@ describe('createArea', () => {
         expect(findPath(map, enemy, start).length).toBeGreaterThan(ENEMY_SIGHT + 1)
       }
     }
+  })
+})
+
+describe('enemyKinds', () => {
+  it('첫 지역에는 기본 적만, 2번째부터 박쥐, 3번째부터 외눈 거인이 함께 나온다', () => {
+    const kindsIn = (areaNumber: number) => new Set(enemyKinds(areaNumber))
+
+    expect(kindsIn(1)).toEqual(new Set(['grunt']))
+    expect(kindsIn(2)).toEqual(new Set(['grunt', 'bat']))
+    expect(kindsIn(3)).toEqual(new Set(['grunt', 'bat', 'ogre']))
+    expect([1, 2, 3, 9].every((n) => enemyKinds(n).length === ENEMY_COUNT)).toBe(true)
   })
 })

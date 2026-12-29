@@ -1,8 +1,8 @@
-import type { Actor } from './area'
+import type { Enemy } from './enemy'
 import { isSamePosition, neighborAt, type Direction, type Position } from './map'
 
 /**
- * 기사(장검): 한 턴에 한 번만 다치고, 때린 적 모두에게 반격한다. 적의 차례에 생기는 일이라 state.ts에 있다.
+ * 기사(장검): 한 턴에 한 번만 다치고, 때린 적 모두에게 반격한다. 적의 차례에 생기는 일이라 enemyTurn.ts에 있다.
  * 창병(창): 두 칸 앞의 적까지 찌른다.
  * 전사(도끼): 공격하면 주변 여덟 칸의 적을 모두 때린다.
  */
@@ -18,8 +18,8 @@ export function attackTargets(
   job: Job | null,
   from: Position,
   direction: Direction,
-  enemies: readonly Actor[],
-): readonly Actor[] {
+  enemies: readonly Enemy[],
+): readonly Enemy[] {
   const front = neighborAt(from, direction)
   const inFront = enemies.filter((enemy) => isSamePosition(enemy, front))
 

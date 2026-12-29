@@ -1,17 +1,20 @@
-import type { Actor, Item } from './area'
-import { enemyStats, PLAYER_ATTACK, PLAYER_HP } from './balance'
+import type { Item } from './area'
+import { PLAYER_ATTACK, PLAYER_HP } from './balance'
+import { createEnemy, type Enemy, type EnemyKind } from './enemy'
 import type { Position, Tile } from './map'
 import type { GameState, Player } from './state'
 
 /**
  * 글자로 그린 맵을 첫 지역의 게임 상태로 바꾼다.
- * #: 벽, .: 바닥, @: 플레이어, e: 적, p: 물약, w: 숫돌, >: 출구(없으면 맵 밖에 둔다)
+ * #: 벽, .: 바닥, @: 플레이어, e: 기본 적, b: 박쥐, o: 외눈 거인, p: 물약, w: 숫돌, >: 출구(없으면 맵 밖에 둔다)
  * 테스트에서 작은 맵을 눈에 보이게 적을 때 쓴다.
  */
 export function parseLevel(rows: readonly string[]): GameState {
   const width = rows[0]?.length ?? 0
   let player: Player | undefined
-  const enemies: Actor[] = []
+  const enemies: Enemy[] = []
+  const addEnemy = (kind: EnemyKind, x: number, y: number) =>
+    enemies.push(createEnemy(enemies.length, kind, 1, { x, y }))
   const items: Item[] = []
   let exit: Position = { x: -1, y: -1 }
 
@@ -29,7 +32,13 @@ export function parseLevel(rows: readonly string[]): GameState {
           player = { x, y, hp: PLAYER_HP, attack: PLAYER_ATTACK, job: null }
           return 'floor'
         case 'e':
-          enemies.push({ x, y, ...enemyStats(1) })
+          addEnemy('grunt', x, y)
+          return 'floor'
+        case 'b':
+          addEnemy('bat', x, y)
+          return 'floor'
+        case 'o':
+          addEnemy('ogre', x, y)
           return 'floor'
         case 'p':
           items.push({ x, y, kind: 'potion' })
@@ -55,6 +64,7 @@ export function parseLevel(rows: readonly string[]): GameState {
     map: { width, height: rows.length, tiles },
     player,
     kills: 0,
+    events: [],
     exit,
     enemies,
     items,

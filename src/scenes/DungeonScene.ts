@@ -91,10 +91,9 @@ export class DungeonScene extends Phaser.Scene {
     this.addTile(exit, MARKER_TILE).setTint(COLORS.gold)
     items.forEach((item) => this.addTile(item, ITEM_TILES[item.kind]))
 
-    const maxHp = enemyStats(areaNumber).hp
     enemies.forEach((enemy) => {
       this.addTile(enemy, THEME_LOOKS[theme].enemy)
-      this.addHpBar(enemy, enemy.hp / maxHp)
+      this.addHpBar(enemy, enemy.hp / enemyStats(areaNumber, enemy.kind).hp)
     })
     // 지금 공격할 수 있는 적을 표시한다. 창병이나 전사는 멀거나 비스듬한 적도 때릴 수 있다.
     const reachable = new Set(DIRECTIONS.flatMap((direction) => targetsToward(state, direction)))

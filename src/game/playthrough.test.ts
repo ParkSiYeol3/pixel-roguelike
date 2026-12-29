@@ -13,14 +13,13 @@ const DIRECTIONS = ['up', 'down', 'left', 'right'] as const
 function isValid({ map, player, enemies, areaNumber }: GameState): boolean {
   const actors = [player, ...enemies]
   const cells = new Set(actors.map(({ x, y }) => `${x},${y}`))
-  const { hp: enemyHp } = enemyStats(areaNumber)
 
   return (
     cells.size === actors.length &&
     actors.every((actor) => isWalkable(map, actor)) &&
     player.hp >= 0 &&
     player.hp <= PLAYER_HP &&
-    enemies.every(({ hp }) => hp > 0 && hp <= enemyHp)
+    enemies.every(({ kind, hp }) => hp > 0 && hp <= enemyStats(areaNumber, kind).hp)
   )
 }
 

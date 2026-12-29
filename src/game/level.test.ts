@@ -4,7 +4,7 @@ import { parseLevel } from './level'
 
 describe('parseLevel', () => {
   it('글자 맵을 게임 상태로 바꾼다', () => {
-    expect(parseLevel(['##>', '@ep', '..w'])).toMatchObject({
+    expect(parseLevel(['##>', '@ep', 'bow'])).toMatchObject({
       map: {
         width: 3,
         height: 3,
@@ -16,7 +16,11 @@ describe('parseLevel', () => {
       },
       player: { x: 0, y: 1, hp: PLAYER_HP, attack: PLAYER_ATTACK },
       exit: { x: 2, y: 0 },
-      enemies: [{ x: 1, y: 1, ...enemyStats(1) }],
+      enemies: [
+        { id: 0, kind: 'grunt', x: 1, y: 1, ...enemyStats(1, 'grunt') },
+        { id: 1, kind: 'bat', x: 0, y: 2, ...enemyStats(1, 'bat') },
+        { id: 2, kind: 'ogre', x: 1, y: 2, ...enemyStats(1, 'ogre') },
+      ],
       items: [
         { x: 2, y: 1, kind: 'potion' },
         { x: 2, y: 2, kind: 'whetstone' },
