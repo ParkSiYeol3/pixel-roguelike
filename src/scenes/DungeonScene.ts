@@ -1,39 +1,50 @@
 import Phaser from 'phaser'
 import type { Position } from '../game/map'
-import { step, type GameState } from '../game/state'
-import { keyToAction } from '../input/keyToAction'
+import { isGameOver, step, type Action, type GameState } from '../game/state'
+import { isRestartKey, keyToAction } from '../input/keyToAction'
+import { drawHud } from '../ui/hud'
 
 export const TILE_SIZE = 16
 
 // 임시 색과 도형. 6단계에서 픽셀 에셋으로 바꾼다.
 const COLORS = { wall: 0x6e6e6e, floor: 0x2a2a2a, player: 0xf0f0f0, enemy: 0xd05050 }
 const ACTOR_SIZE = 9
-const ACTOR_OFFSET = 3
+const ACTOR_OFFSET = { x: 3, y: 2 }
 
 /** 상태를 화면에 그리고 입력을 step에 넘긴다. 규칙은 여기에 두지 않는다. */
 export class DungeonScene extends Phaser.Scene {
-  private state: GameState
-  private playerView!: Phaser.GameObjects.Rectangle
-  private enemyViews: Phaser.GameObjects.Rectangle[] = []
+  private state!: GameState
+  private actors!: Phaser.GameObjects.Graphics
 
-  constructor(initialState: GameState) {
+  constructor(private readonly startNewGame: () => GameState) {
     super('dungeon')
-    this.state = initialState
   }
 
+  /** 처음 열 때와 다시 시작할 때(scene.restart) 불린다. */
   create() {
+    this.state = this.startNewGame()
     this.drawMap()
-    this.playerView = this.addActor(COLORS.player)
-    this.enemyViews = this.state.enemies.map(() => this.addActor(COLORS.enemy))
-    this.drawActors()
+    this.actors = this.add.graphics()
+    this.drawState()
 
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
-      const action = keyToAction(event)
-      if (!action) return
+      if (isGameOver(this.state)) {
+        if (isRestartKey(event)) this.scene.restart()
+        return
+      }
 
-      this.state = step(this.state, action)
-      this.drawActors()
+      const action = keyToAction(event)
+      if (action) this.takeTurn(action)
     })
+  }
+
+  private takeTurn(action: Action) {
+    const next = step(this.state, action)
+    // 맞은 것을 놓치지 않도록 화면을 짧게 흔든다.
+    if (next.player.hp < this.state.player.hp) this.cameras.main.shake(80, 0.004)
+
+    this.state = next
+    this.drawState()
   }
 
   private drawMap() {
@@ -48,15 +59,34 @@ export class DungeonScene extends Phaser.Scene {
     })
   }
 
-  private addActor(color: number) {
-    return this.add.rectangle(0, 0, ACTOR_SIZE, ACTOR_SIZE, color).setOrigin(0)
+  /** 지금 상태를 보고 처음부터 다시 그린다. 그래서 죽은 적의 그림을 따로 지우지 않아도 된다. */
+  private drawState() {
+    const { player, enemies } = this.state
+
+    this.actors.clear()
+    this.drawActor(player, COLORS.player)
+    enemies.forEach((enemy) => {
+      this.drawActor(enemy, COLORS.enemy)
+      this.drawHpDots(enemy, enemy.hp)
+    })
+    drawHud(this.state)
   }
 
-  private drawActors() {
-    const place = (view: Phaser.GameObjects.Rectangle, { x, y }: Position) =>
-      view.setPosition(x * TILE_SIZE + ACTOR_OFFSET, y * TILE_SIZE + ACTOR_OFFSET)
+  private drawActor({ x, y }: Position, color: number) {
+    this.actors.fillStyle(color)
+    this.actors.fillRect(
+      x * TILE_SIZE + ACTOR_OFFSET.x,
+      y * TILE_SIZE + ACTOR_OFFSET.y,
+      ACTOR_SIZE,
+      ACTOR_SIZE,
+    )
+  }
 
-    place(this.playerView, this.state.player)
-    this.state.enemies.forEach((enemy, i) => place(this.enemyViews[i]!, enemy))
+  /** 적 아래에 남은 체력만큼 점을 찍는다. */
+  private drawHpDots({ x, y }: Position, hp: number) {
+    this.actors.fillStyle(COLORS.player)
+    for (let i = 0; i < hp; i++) {
+      this.actors.fillRect(x * TILE_SIZE + ACTOR_OFFSET.x + i * 3, y * TILE_SIZE + 12, 2, 2)
+    }
   }
 }
