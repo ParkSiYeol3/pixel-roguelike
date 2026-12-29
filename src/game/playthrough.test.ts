@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest'
 import { enemyStats, PLAYER_HP } from './balance'
-import { JOBS } from './job'
-import { isWalkable } from './map'
+import { FIRST_JOBS, firstJobOf, SECOND_JOBS } from './job'
+import { isWalkable, type Direction, type Position } from './map'
 import { findPath } from './path'
 import { createRng, randomInt } from './rng'
-import { canPromote, isGameOver, newGame, step, type GameState } from './state'
+import { isGameOver, newGame, promotionChoices, step, type GameState } from './state'
 
 const SEEDS = Array.from({ length: 100 }, (_, seed) => seed)
 const DIRECTIONS = ['up', 'down', 'left', 'right'] as const
@@ -24,7 +24,7 @@ function isValid({ map, player, enemies, areaNumber }: GameState): boolean {
 }
 
 /** 절반은 출구 쪽으로, 절반은 아무 방향으로나 간다. 그래야 여러 지역을 지나간다. */
-it('시드 100개를 끝까지 해도 규칙이 깨지지 않고, 여러 지역과 모든 직업을 거친다', () => {
+it('시드 100개를 끝까지 해도 규칙이 깨지지 않고, 여러 지역과 모든 1차 직업을 거친다', () => {
   let farthestArea = 0
   const usedJobs = new Set<string>()
 
@@ -33,22 +33,14 @@ it('시드 100개를 끝까지 해도 규칙이 깨지지 않고, 여러 지역�
     let state = newGame(seed)
 
     for (let i = 0; i < 300 && !isGameOver(state); i++) {
-      if (canPromote(state)) {
-        const job = JOBS[seed % JOBS.length]!
+      const choices = promotionChoices(state)
+      if (choices.length > 0) {
+        const job = choices[seed % choices.length]!
         state = step(state, { type: 'promote', job })
         usedJobs.add(job)
       }
-      const toExit = findPath(state.map, state.player, state.exit)[0]!
       const direction =
-        rng() < 0.5
-          ? DIRECTIONS[randomInt(rng, 0, 3)]!
-          : toExit.x > state.player.x
-            ? 'right'
-            : toExit.x < state.player.x
-              ? 'left'
-              : toExit.y > state.player.y
-                ? 'down'
-                : 'up'
+        rng() < 0.5 ? DIRECTIONS[randomInt(rng, 0, 3)]! : directionTo(state, state.exit)
 
       state = step(state, { type: 'move', direction })
       expect(isValid(state), `시드 ${seed}, ${i}번째 입력`).toBe(true)
@@ -56,5 +48,45 @@ it('시드 100개를 끝까지 해도 규칙이 깨지지 않고, 여러 지역�
     farthestArea = Math.max(farthestArea, state.areaNumber)
   }
   expect(farthestArea).toBeGreaterThanOrEqual(3)
-  expect(usedJobs.size).toBe(JOBS.length)
+  expect(usedJobs.size).toBeGreaterThanOrEqual(FIRST_JOBS.length)
 })
+
+/** 2차 전직은 적을 많이 잡아야 해서, 여기서는 가까운 적부터 찾아가 싸운다. */
+it.each(Object.values(SECOND_JOBS).flat())('%s까지 전직해서 끝까지 해도 규칙이 깨지지 않는다', (job) => {
+  let promoted = 0
+
+  for (const seed of SEEDS.slice(0, 6)) {
+    let state = newGame(seed)
+
+    for (let i = 0; i < 800 && !isGameOver(state); i++) {
+      const choices = promotionChoices(state)
+      if (choices.length > 0) {
+        const choice = choices.find((other) => other === job || other === firstJobOf(job))!
+        state = step(state, { type: 'promote', job: choice })
+        if (choice === job) promoted++
+        continue
+      }
+      state = step(state, { type: 'move', direction: directionTo(state, nextGoal(state)) })
+      expect(isValid(state), `시드 ${seed}, ${i}번째 입력`).toBe(true)
+    }
+  }
+  expect(promoted).toBeGreaterThan(2)
+})
+
+function nextGoal({ map, player, enemies, items, exit }: GameState): Position {
+  const byDistance = (list: readonly Position[]) =>
+    list
+      .map((cell) => ({ cell, steps: findPath(map, player, cell).length }))
+      .filter(({ steps }) => steps > 0)
+      .toSorted((a, b) => a.steps - b.steps)[0]?.cell
+
+  const potions = player.hp <= 4 ? items.filter(({ kind }) => kind === 'potion') : []
+  const whetstones = items.filter(({ kind }) => kind === 'whetstone')
+  return byDistance(potions) ?? byDistance(enemies) ?? byDistance(whetstones) ?? exit
+}
+
+function directionTo({ map, player }: GameState, goal: Position): Direction {
+  const next = findPath(map, player, goal)[0]!
+  if (next.x !== player.x) return next.x > player.x ? 'right' : 'left'
+  return next.y > player.y ? 'down' : 'up'
+}

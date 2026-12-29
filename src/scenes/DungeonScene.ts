@@ -1,9 +1,16 @@
 import Phaser from 'phaser'
 import { enemyStats } from '../game/balance'
 import type { Enemy } from '../game/enemy'
-import type { Job } from '../game/job'
+import { isDoubled } from '../game/job'
 import { DIRECTIONS, neighborAt, type GameMap, type Position } from '../game/map'
-import { isGameOver, step, targetsToward, type Action, type GameState } from '../game/state'
+import {
+  isGameOver,
+  promotionChoices,
+  step,
+  targetsToward,
+  type Action,
+  type GameState,
+} from '../game/state'
 import { isConfirmKey, isMuteKey, isRestartKey, keyToAction } from '../input/keyToAction'
 import { updateBestArea } from '../storage/bestArea'
 import { loadFlag, saveFlag } from '../storage/flags'
@@ -65,10 +72,6 @@ export class DungeonScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => this.handleKey(event))
   }
 
-  pickJob(job: Job) {
-    this.play({ type: 'promote', job })
-  }
-
   restartIfOver() {
     if (isGameOver(this.state)) this.scene.restart()
   }
@@ -92,7 +95,7 @@ export class DungeonScene extends Phaser.Scene {
       return
     }
 
-    const action = keyToAction(event)
+    const action = keyToAction(event, promotionChoices(this.state))
     if (action) this.play(action)
   }
 
@@ -155,10 +158,15 @@ export class DungeonScene extends Phaser.Scene {
     const job = player.job && JOB_INFO[player.job]
     const body = { sheet: 'dungeon', frame: job?.bodyTile ?? BEGINNER_TILE } as const
     this.playerSprite = this.addThing(player, body)
-    if (job) this.playerSprite.add(this.tile({ sheet: 'dungeon', frame: job.weaponTile }).setX(9))
+    if (job) {
+      const weapon = this.tile({ sheet: 'dungeon', frame: job.weaponTile }).setX(9)
+      // 다음 공격이 2배면 무기가 금색으로 빛난다.
+      if (isDoubled(player)) weapon.setTint(EFFECT_COLORS.gold)
+      this.playerSprite.add(weapon)
+    }
 
     drawHud(state, updateBestArea(() => localStorage, areaNumber))
-    drawJobPicker(state)
+    drawJobPicker(state, (job) => this.play({ type: 'promote', job }))
   }
 
   /** 자리가 바뀐 캐릭터를 원래 자리에서 새 자리로 미끄러지게 한다. */
@@ -197,8 +205,15 @@ export class DungeonScene extends Phaser.Scene {
         case 'enemyHurt':
           this.effects.slash(event)
           this.effects.burst(event, colors.white, 5)
-          this.effects.text(event, String(event.damage), colors.white)
+          this.effects.text(
+            event,
+            String(event.damage),
+            event.damage > player.attack ? colors.gold : colors.white,
+          )
           this.flashWhite(this.enemySprites.get(event.id))
+          break
+        case 'extraTurn':
+          this.effects.text({ x: player.x, y: player.y - 0.8 }, '한 번 더', colors.gold)
           break
         case 'enemyDeath':
           this.effects.vanish(event, enemyTile(event.kind, theme))

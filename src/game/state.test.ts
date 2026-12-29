@@ -3,19 +3,23 @@ import {
   CLEAR_HEAL,
   ENEMY_SIGHT,
   enemyStats,
+  FIRST_PROMOTION_KILLS,
+  GUARDIAN_BLOCKS,
+  PALADIN_HEAL,
   PLAYER_ATTACK,
   PLAYER_HP,
   POTION_HEAL,
-  PROMOTION_KILLS,
+  RAGE_HP,
+  SECOND_PROMOTION_KILLS,
   WHETSTONE_ATTACK,
 } from './balance'
-import { JOBS, type Job } from './job'
+import { FIRST_JOBS, SECOND_JOBS, type Job } from './job'
 import { parseLevel } from './level'
 import type { Direction } from './map'
 import {
-  canPromote,
   isGameOver,
   newGame,
+  promotionChoices,
   step,
   targetsToward,
   type GameState,
@@ -254,12 +258,35 @@ describe('step: 적을 잡은 보상', () => {
 })
 
 describe('step: 전직', () => {
-  const ready = { ...parseLevel(['e..@.']), kills: PROMOTION_KILLS }
+  const ready = { ...parseLevel(['e..@.']), kills: FIRST_PROMOTION_KILLS }
 
   it('정해진 수만큼 잡으면 고를 수 있다', () => {
-    expect(canPromote({ ...ready, kills: PROMOTION_KILLS - 1 })).toBe(false)
-    expect(canPromote(ready)).toBe(true)
-    expect(canPromote(withPlayer(ready, { hp: 0 }))).toBe(false)
+    expect(promotionChoices({ ...ready, kills: FIRST_PROMOTION_KILLS - 1 })).toEqual([])
+    expect(promotionChoices(ready)).toEqual(FIRST_JOBS)
+    expect(promotionChoices(withPlayer(ready, { hp: 0 }))).toEqual([])
+  })
+
+  it.each(FIRST_JOBS)('%s: 더 잡으면 이어지는 두 직업 중 하나를 고르고, 거기서 끝난다', (job) => {
+    const first = withPlayer(ready, { job })
+    const second = { ...first, kills: SECOND_PROMOTION_KILLS }
+    const [left, right] = SECOND_JOBS[job]
+
+    expect(promotionChoices({ ...second, kills: SECOND_PROMOTION_KILLS - 1 })).toEqual([])
+    expect(promotionChoices(second)).toEqual([left, right])
+    // 고르기 전에는 움직일 수 없다.
+    expect(step(second, move('right'))).toBe(second)
+
+    const promoted = step(second, { type: 'promote', job: right! })
+    expect(promoted.player.job).toBe(right)
+    expect(promotionChoices(promoted)).toEqual([])
+  })
+
+  it('다른 갈래의 2차 직업이나, 1차를 건너뛴 2차 직업은 고를 수 없다', () => {
+    const knight = { ...withPlayer(ready, { job: 'knight' }), kills: SECOND_PROMOTION_KILLS }
+
+    expect(step(knight, { type: 'promote', job: 'berserker' })).toBe(knight)
+    expect(step(knight, { type: 'promote', job: 'lancer' })).toBe(knight)
+    expect(step(ready, { type: 'promote', job: 'paladin' })).toBe(ready)
   })
 
   it('고르기 전에는 움직일 수 없고, 고르는 동안 적은 움직이지 않는다', () => {
@@ -286,11 +313,11 @@ describe('step: 전직', () => {
   })
 })
 
-describe('step: 직업', () => {
-  const as = (job: Job | null, rows: string[], changes: Partial<Player> = {}) =>
-    withPlayer(parseLevel(rows), { job, ...changes })
-  const hpOf = (state: GameState) => state.enemies.map((enemy) => enemy.hp)
+const as = (job: Job | null, rows: string[], changes: Partial<Player> = {}) =>
+  withPlayer(parseLevel(rows), { job, ...changes })
+const hpOf = (state: GameState) => state.enemies.map((enemy) => enemy.hp)
 
+describe('step: 직업', () => {
   it('기사: 때린 적 모두에게 반격하고, 한 턴에 한 번만 다친다', () => {
     const rows = ['.e.', 'e@.', '...']
 
@@ -345,12 +372,191 @@ describe('step: 직업', () => {
     expect(step(as('warrior', ['e@.']), move('right')).player).toMatchObject({ x: 2, y: 0 })
   })
 
-  it.each(JOBS)('%s: 받은 상태를 고치지 않는다', (job) => {
+  it.each([...FIRST_JOBS, ...Object.values(SECOND_JOBS).flat()])('%s: 받은 상태를 고치지 않는다', (job) => {
     const before = as(job, ['eee', 'e@e', 'eee'])
     const copy = structuredClone(before)
     step(before, move('right'))
 
     expect(before).toEqual(copy)
+  })
+})
+
+describe('step: 2차 직업', () => {
+  /** 2배 피해를 견디고 남는 적의 체력을 볼 수 있게, 적의 체력을 넉넉하게 바꾼다. */
+  const tough = (state: GameState): GameState => ({
+    ...state,
+    enemies: state.enemies.map((enemy) => ({ ...enemy, hp: 20 })),
+  })
+  const typesOf = (state: GameState) => state.events.map(({ type }) => type)
+
+  it.each([
+    ['paladin', 'guardian'],
+    ['dragoon', 'pikeman'],
+    ['berserker', 'executioner'],
+  ] as const)('%s, %s: 1차 직업의 규칙이 그대로 남는다', (...jobs) => {
+    for (const job of jobs) {
+      // 기사: 반격, 창병: 두 칸 앞 찌르기, 전사: 대각선까지 공격
+      const counter = step(as(job, ['@e'], { hp: 9 }), move('right'))
+      const thrust = step(as(job, ['@.e.']), move('right'))
+      const sweep = step(as(job, ['e..', '.@e'], { attack: 5, hp: 9 }), move('right'))
+
+      const hits = typesOf(counter).filter((type) => type === 'enemyHurt')
+      expect(hits).toHaveLength(jobs[0] === 'paladin' ? 2 : 1)
+      expect(typesOf(thrust).includes('playerAttack')).toBe(jobs[0] === 'dragoon')
+      expect(sweep.enemies).toHaveLength(jobs[0] === 'berserker' ? 0 : 1)
+    }
+  })
+
+  it('성기사: 쓰러뜨린 적의 수만큼 바로 회복하고, 반격으로 쓰러뜨려도 회복한다', () => {
+    const far = '.'.repeat(ENEMY_SIGHT + 1)
+    const attack = as('paladin', [`@e${far}e`], { hp: 3, attack: ENEMY_HP })
+    expect(step(attack, move('right')).player.hp).toBe(3 + PALADIN_HEAL)
+    expect(step(withPlayer(attack, { job: 'knight' }), move('right')).player.hp).toBe(3)
+
+    // 오른쪽으로 비켜서면 왼쪽 두 적이 다가오지 못하고, 옆의 적만 때렸다가 반격에 쓰러진다.
+    const counter = as('paladin', [`.@.${far}e`, '#.e' + '#'.repeat(far.length + 1)], {
+      hp: 5,
+      attack: ENEMY_HP,
+    })
+    expect(step(counter, move('right')).player.hp).toBe(5 - 1 + PALADIN_HEAL)
+  })
+
+  it('성기사: 적의 차례보다 먼저 회복해서 버티지만, 쓰러진 뒤에는 회복하지 않는다', () => {
+    const saved = step(as('paladin', ['e@e'], { hp: 1, attack: ENEMY_HP }), move('right'))
+    // 1 + 1 - 1에서, 반격으로 마지막 적까지 쓰러뜨려 다시 1과 지역 보상을 얻는다.
+    expect(saved.player.hp).toBe(1 + PALADIN_HEAL + CLEAR_HEAL)
+
+    // 공격으로는 쓰러뜨리지 못하고, 맞아 쓰러지면서 한 반격이 적을 쓰러뜨린다.
+    const dead = step(as('paladin', ['@e'], { hp: 1 }), move('right'))
+    expect(dead).toMatchObject({ enemies: [], player: { hp: 0 } })
+  })
+
+  it('수호 기사: 정해진 횟수만큼 막고, 막으면서도 반격한다', () => {
+    let state = tough(as('guardian', ['@e'], { blocks: GUARDIAN_BLOCKS }))
+    for (let i = 0; i < GUARDIAN_BLOCKS; i++) state = step(state, move('right'))
+
+    expect(state.player).toMatchObject({ hp: PLAYER_HP, blocks: 0 })
+    // 공격과 반격을 합쳐 한 턴에 두 번씩 때렸다.
+    expect(hpOf(state)).toEqual([20 - GUARDIAN_BLOCKS * 2])
+    expect(step(state, move('right')).player.hp).toBe(PLAYER_HP - 1)
+  })
+
+  it('수호 기사: 여럿이 때려도 한 턴에 한 번만 막은 것으로 센다', () => {
+    const next = step(tough(as('guardian', ['.e.', 'e@e'], { blocks: 2 })), move('up'))
+
+    expect(next.player).toMatchObject({ hp: PLAYER_HP, blocks: 1 })
+  })
+
+  it('수호 기사: 전직할 때와 지역이 바뀔 때 막을 수 있는 횟수가 다시 찬다', () => {
+    const ready = { ...as('knight', ['@.']), kills: SECOND_PROMOTION_KILLS }
+    const promote = (job: Job) => step(ready, { type: 'promote', job }).player.blocks
+    expect(promote('guardian')).toBe(GUARDIAN_BLOCKS)
+    expect(promote('paladin')).toBe(0)
+
+    const enter = (job: Job) => step(as(job, ['@>'], { blocks: 1 }), move('right')).player.blocks
+    expect(enter('guardian')).toBe(GUARDIAN_BLOCKS)
+    expect(enter('knight')).toBe(0)
+  })
+
+  it('용기병: 같은 방향으로 두 칸 달린 뒤 그대로 공격하면 피해가 2배다', () => {
+    // 두 칸 달리는 동안 적도 다가와서, 세 번째 입력은 공격이 된다.
+    const rush = (job: Job) => {
+      let state = tough(as(job, ['@....e']))
+      for (let i = 0; i < 3; i++) state = step(state, move('right'))
+      return state
+    }
+
+    expect(rush('dragoon').player.x).toBe(2)
+    expect(hpOf(rush('dragoon'))).toEqual([20 - PLAYER_ATTACK * 2])
+    expect(hpOf(rush('lancer'))).toEqual([20 - PLAYER_ATTACK])
+  })
+
+  it('용기병: 방향이 다르거나, 한 칸만 달렸거나, 이미 공격한 뒤에는 2배가 아니다', () => {
+    const hit = (run: Player['run']) =>
+      step(tough(as('dragoon', ['@e'], { run })), move('right'))
+
+    expect(hpOf(hit({ direction: 'right', steps: 2 }))).toEqual([18])
+    expect(hpOf(hit({ direction: 'right', steps: 1 }))).toEqual([19])
+    expect(hpOf(hit({ direction: 'left', steps: 5 }))).toEqual([19])
+    expect(hpOf(hit(null))).toEqual([19])
+    expect(hit({ direction: 'right', steps: 2 }).player.run).toBeNull()
+  })
+
+  it('달린 칸은 방향을 바꾸면 1부터 다시 세고, 지역이 바뀌면 사라진다', () => {
+    const open = parseLevel(['@...', '....'])
+    const runs = (['right', 'right', 'down', 'right'] as const).reduce<GameState[]>(
+      (states, direction) => [...states, step(states.at(-1) ?? open, move(direction))],
+      [],
+    )
+
+    expect(runs.map(({ player }) => player.run)).toEqual([
+      { direction: 'right', steps: 1 },
+      { direction: 'right', steps: 2 },
+      { direction: 'down', steps: 1 },
+      { direction: 'right', steps: 1 },
+    ])
+    expect(step(parseLevel(['@>']), move('right')).player.run).toBeNull()
+  })
+
+  it('장창병: 앞 세 칸의 적을 모두 찌르고, 떨어진 적에게는 절반(올림)만 들어간다', () => {
+    const next = step(tough(as('pikeman', ['@eeee'], { attack: 3 })), move('right'))
+    expect(hpOf(next)).toEqual([17, 18, 18, 20])
+
+    expect(hpOf(step(tough(as('pikeman', ['@..e'])), move('right')))).toEqual([19])
+    expect(step(as('pikeman', ['@...e']), move('right')).player).toMatchObject({ x: 1 })
+  })
+
+  it('장창병: 벽 너머의 적은 찌르지 못한다', () => {
+    const wall = as('pikeman', ['@.#e', '...#'])
+
+    expect(targetsToward(wall, 'right')).toEqual([])
+    expect(step(wall, move('right')).player).toMatchObject({ x: 1, y: 0 })
+  })
+
+  it('광전사: 체력이 정해진 값 이하일 때만 피해가 2배다', () => {
+    const hit = (job: Job, hp: number) => hpOf(step(tough(as(job, ['@e'], { hp })), move('right')))
+
+    expect(hit('berserker', RAGE_HP)).toEqual([18])
+    expect(hit('berserker', RAGE_HP + 1)).toEqual([19])
+    expect(hit('warrior', RAGE_HP)).toEqual([19])
+  })
+
+  it('처형인: 쓰러뜨리면 적의 차례 없이 한 번 더 행동하고, 다음 공격은 2배다', () => {
+    const rows = ['.e.', 'o@.', '...']
+    const first = step(as('executioner', rows, { attack: ENEMY_HP }), move('up'))
+    // 전사처럼 옆의 거인도 때렸지만 거인은 살아남았고, 이번 턴에는 때리지 못한다.
+    expect(first.player).toMatchObject({ hp: PLAYER_HP, isNextDoubled: true })
+    expect(first.enemies).toHaveLength(1)
+    expect(typesOf(first)).toContain('extraTurn')
+
+    const second = step(tough(first), move('left'))
+    expect(hpOf(second)).toEqual([20 - ENEMY_HP * 2])
+    expect(second.player.isNextDoubled).toBe(false)
+    expect(second.player.hp).toBeLessThan(PLAYER_HP)
+
+    const warrior = step(as('warrior', rows, { attack: ENEMY_HP }), move('up'))
+    expect(warrior.player.hp).toBeLessThan(PLAYER_HP)
+    expect(warrior.player.isNextDoubled).toBe(false)
+  })
+
+  it('처형인: 쓰러뜨리지 못하면 적의 차례가 오고, 2배 공격으로 쓰러뜨리면 다시 2배가 되지 않는다', () => {
+    const miss = step(as('executioner', ['@e']), move('right'))
+    expect(miss.player).toMatchObject({ hp: PLAYER_HP - 1, isNextDoubled: false })
+
+    const far = '.'.repeat(ENEMY_SIGHT + 1)
+    const doubled = as('executioner', [`@e${far}e`], { attack: ENEMY_HP, isNextDoubled: true })
+    const next = step(doubled, move('right'))
+    expect(next.player.isNextDoubled).toBe(false)
+    expect(typesOf(next)).toContain('extraTurn')
+  })
+
+  it('처형인: 움직여도 2배가 남아 있고, 마지막 적을 쓰러뜨리면 한 번 더 행동할 일이 없다', () => {
+    const waiting = as('executioner', ['@..'], { isNextDoubled: true })
+    expect(step(waiting, move('right')).player.isNextDoubled).toBe(true)
+
+    const last = step(as('executioner', ['@e'], { attack: ENEMY_HP }), move('right'))
+    expect(typesOf(last)).not.toContain('extraTurn')
+    expect(typesOf(last)).toContain('clear')
   })
 })
 
@@ -454,7 +660,7 @@ describe('step: 일어난 일(events)', () => {
     expect(typesOf(step(parseLevel(['@w']), move('right')))).toEqual(['step', 'takeItem'])
     expect(typesOf(step(parseLevel(['@>']), move('right')))).toEqual(['step', 'enterArea'])
 
-    const ready = { ...parseLevel(['@.']), kills: PROMOTION_KILLS }
+    const ready = { ...parseLevel(['@.']), kills: FIRST_PROMOTION_KILLS }
     expect(step(ready, { type: 'promote', job: 'knight' }).events).toEqual([
       { type: 'promote', job: 'knight' },
     ])

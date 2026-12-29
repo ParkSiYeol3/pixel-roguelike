@@ -1,4 +1,4 @@
-import { JOBS } from '../game/job'
+import type { Job } from '../game/job'
 import type { Direction } from '../game/map'
 import type { Action } from '../game/state'
 
@@ -38,14 +38,14 @@ export function isConfirmKey(event: KeyInput): boolean {
   return isSinglePress(event) && (event.code === 'Enter' || event.code === 'Space')
 }
 
-/** 게임에서 쓰지 않는 키면 null을 돌려준다. */
-export function keyToAction(event: KeyInput): Action | null {
+/** 게임에서 쓰지 않는 키면 null을 돌려준다. choices는 지금 고를 수 있는 직업들이다. */
+export function keyToAction(event: KeyInput, choices: readonly Job[]): Action | null {
   if (!isSinglePress(event)) return null
 
   const direction = DIRECTION_BY_CODE[event.code]
   if (direction) return { type: 'move', direction }
 
-  // 숫자 1, 2, 3은 화면에 나온 순서대로 직업을 고른다.
-  const job = JOBS.find((_, i) => event.code === `Digit${i + 1}`)
+  // 숫자 키는 화면에 나온 순서대로 직업을 고른다.
+  const job = choices.find((_, i) => event.code === `Digit${i + 1}`)
   return job ? { type: 'promote', job } : null
 }

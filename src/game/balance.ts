@@ -44,5 +44,15 @@ export function enemyKinds(areaNumber: number): readonly EnemyKind[] {
 
 /** 지역의 적을 모두 잡으면 회복하는 체력 */
 export const CLEAR_HEAL = 4
-/** 적을 이만큼 잡으면 전직할 수 있다. */
-export const PROMOTION_KILLS = 7
+/** 지금까지 잡은 적이 이만큼이면 1차, 2차 전직을 할 수 있다. */
+export const FIRST_PROMOTION_KILLS = 7
+export const SECOND_PROMOTION_KILLS = 21
+
+/** 성기사가 적을 쓰러뜨릴 때마다 회복하는 체력 */
+export const PALADIN_HEAL = 1
+/** 수호 기사가 지역마다 막는 공격의 수 */
+export const GUARDIAN_BLOCKS = 3
+/** 용기병이 같은 방향으로 이만큼 달린 뒤 공격하면 피해가 2배다. */
+export const CHARGE_STEPS = 2
+/** 광전사는 체력이 이 이하면 피해가 2배다. */
+export const RAGE_HP = 4

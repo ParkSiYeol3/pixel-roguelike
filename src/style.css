@@ -203,15 +203,36 @@ b {
   background: var(--gold);
 }
 
+#status {
+  padding: 4px 8px;
+  background: var(--panel);
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+}
+
+#status.on {
+  background: var(--gold);
+  color: var(--ink);
+}
+
+#next-promotion {
+  color: var(--gold);
+}
+
 .hearts {
   gap: 2px;
 }
 
-/* 7 x 6칸짜리 하트. 한 칸은 2px이다. */
 .hearts i {
+  background: var(--panel);
+}
+
+/* 7 x 6칸짜리 하트. 한 칸은 2px이다. */
+.hearts i,
+.card-diagram .heart {
   width: 14px;
   height: 12px;
-  background: var(--panel);
   clip-path: polygon(
     2px 0, 6px 0, 6px 2px, 8px 2px, 8px 0, 12px 0, 12px 2px, 14px 2px, 14px 6px, 12px 6px, 12px 8px,
     10px 8px, 10px 10px, 8px 10px, 8px 12px, 6px 12px, 6px 10px, 4px 10px, 4px 8px, 2px 8px, 2px 6px,
@@ -396,6 +417,11 @@ a:focus-visible {
   --look: #be4a2f;
 }
 
+/* 2차 직업 카드 */
+.card.advanced {
+  border-color: var(--gold);
+}
+
 .card-banner {
   display: flex;
   justify-content: center;
@@ -414,6 +440,11 @@ a:focus-visible {
 
 .card-banner .sprite + .sprite {
   margin-left: -32px;
+}
+
+/* 도끼는 넓어서, 얼굴을 가리지 않게 덜 겹친다. */
+.card.advanced[data-look='warrior'] .sprite + .sprite {
+  margin-left: -12px;
 }
 
 .card-title {
@@ -443,6 +474,35 @@ a:focus-visible {
 
 .card-diagram .hit {
   background: var(--look);
+}
+
+.card-diagram .strong {
+  background: var(--gold);
+}
+
+.card-diagram .weak {
+  opacity: 0.5;
+}
+
+/* 달려온 칸. 가운데에 작은 네모만 남긴다. */
+.card-diagram .path {
+  background: linear-gradient(var(--text), var(--text)) center / 6px 6px no-repeat var(--panel);
+}
+
+.card-diagram .shield {
+  background: #c0cbdc;
+  clip-path: polygon(
+    0 0, 16px 0, 16px 8px, 14px 8px, 14px 12px, 12px 12px, 12px 14px, 10px 14px, 10px 16px, 6px 16px,
+    6px 14px, 4px 14px, 4px 12px, 2px 12px, 2px 8px, 0 8px
+  );
+}
+
+.card-diagram .heart {
+  background: var(--red);
+}
+
+.card-diagram .heart.lost {
+  background: var(--panel);
 }
 
 .card-text {

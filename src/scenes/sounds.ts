@@ -1,6 +1,6 @@
 import type Phaser from 'phaser'
 import type { GameEvent } from '../game/events'
-import type { Job } from '../game/job'
+import { firstJobOf, type FirstJob, type Job } from '../game/job'
 
 type Sound = { readonly file: string; readonly volume: number }
 
@@ -23,6 +23,7 @@ const SOUNDS = {
   gameOver: { file: 'sfx_sounds_negative2', volume: 0.4 },
   card: { file: 'sfx_sounds_interaction25', volume: 0.35 },
   locate: { file: 'sfx_sounds_fanfare2', volume: 0.4 },
+  extraTurn: { file: 'sfx_coin_double1', volume: 0.35 },
   confirm: { file: 'sfx_menu_select1', volume: 0.25 },
 } satisfies Record<string, Sound>
 
@@ -43,11 +44,17 @@ export function playSound(scene: Phaser.Scene, name: SoundName, delayMs = 0) {
   })
 }
 
+const WEAPON_SOUNDS: Record<FirstJob, SoundName> = {
+  knight: 'sword',
+  lancer: 'spear',
+  warrior: 'axe',
+}
+
 /** 일어난 일에 맞는 소리. 소리가 없는 일이면 null이다. */
 export function soundOf(event: GameEvent, job: Job | null): SoundName | null {
   switch (event.type) {
     case 'playerAttack':
-      return job === 'knight' ? 'sword' : job === 'lancer' ? 'spear' : job === 'warrior' ? 'axe' : 'punch'
+      return job ? WEAPON_SOUNDS[firstJobOf(job)] : 'punch'
     case 'enemyAttack':
       return event.damage > 0 ? 'playerHurt' : 'block'
     case 'takeItem':

@@ -1,8 +1,7 @@
 import type { Item } from './area'
-import { PLAYER_ATTACK, PLAYER_HP } from './balance'
 import { createEnemy, type Enemy, type EnemyKind } from './enemy'
 import type { Position, Tile } from './map'
-import type { GameState, Player } from './state'
+import { createPlayer, type GameState, type Player } from './state'
 
 /**
  * 글자로 그린 맵을 첫 지역의 게임 상태로 바꾼다.
@@ -29,7 +28,7 @@ export function parseLevel(rows: readonly string[]): GameState {
         case '.':
           return 'floor'
         case '@':
-          player = { x, y, hp: PLAYER_HP, attack: PLAYER_ATTACK, job: null }
+          player = createPlayer({ x, y })
           return 'floor'
         case 'e':
           addEnemy('grunt', x, y)

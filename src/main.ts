@@ -4,7 +4,6 @@ import { newGame, type GameState } from './game/state'
 import { parseSeed } from './input/parseSeed'
 import { DungeonScene } from './scenes/DungeonScene'
 import { TILE_SIZE } from './scenes/tiles'
-import { setupJobPicker } from './ui/jobPicker'
 
 const seedLink = document.querySelector<HTMLAnchorElement>('#seed')!
 
@@ -21,7 +20,6 @@ function startNewGame(): GameState {
 }
 
 const scene = new DungeonScene(startNewGame)
-setupJobPicker((job) => scene.pickJob(job))
 document.querySelector('#restart')!.addEventListener('click', () => scene.restartIfOver())
 document.querySelector<HTMLElement>('#mute')!.addEventListener('click', (event) => {
   scene.toggleMute()

@@ -12,7 +12,9 @@ export type GameEvent =
   | { readonly type: 'playerAttack'; readonly direction: Direction }
   | (Position & { readonly type: 'enemyHurt'; readonly id: number; readonly damage: number })
   | (Position & { readonly type: 'enemyDeath'; readonly kind: EnemyKind })
-  /** 기사가 막아 낸 공격은 damage가 0이다. */
+  /** 처형인이 적을 쓰러뜨려서, 적의 차례 없이 한 번 더 행동한다. */
+  | { readonly type: 'extraTurn' }
+  /** 막아 낸 공격은 damage가 0이다. */
   | { readonly type: 'enemyAttack'; readonly id: number; readonly damage: number }
   | { readonly type: 'takeItem'; readonly kind: Item['kind'] }
   | { readonly type: 'heal'; readonly amount: number }

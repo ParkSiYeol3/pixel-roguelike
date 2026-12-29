@@ -7,10 +7,24 @@ export type CardContent = {
   readonly tiles: readonly number[]
   readonly title: string
   readonly subtitle: string
-  /** 규칙을 보여 주는 칸 그림. @는 주인공, x는 닿는 칸, .은 빈칸이다. */
+  /** 규칙을 보여 주는 칸 그림. 글자의 뜻은 CELLS에 있다. */
   readonly diagram: readonly string[]
   readonly text: string
   readonly keyLabel: string
+  /** 2차 직업처럼 한 단계 높은 카드는 테두리를 금색으로 한다. */
+  readonly isAdvanced?: boolean
+}
+
+/** 칸 그림의 글자마다 붙이는 CSS 클래스 */
+const CELLS: Partial<Record<string, string>> = {
+  '@': 'me',
+  x: 'hit',
+  '!': 'hit strong',
+  '~': 'hit weak',
+  '>': 'path',
+  '#': 'shield',
+  h: 'heart',
+  '-': 'heart lost',
 }
 
 /** 깃발 모양 카드. 직업 선택과 새 적 소개에 함께 쓴다. 카드 전체가 버튼이다. */
@@ -19,6 +33,7 @@ export function createCard(content: CardContent, onClick: () => void): HTMLButto
   card.type = 'button'
   card.className = 'card'
   card.dataset.look = content.look
+  card.classList.toggle('advanced', content.isAdvanced ?? false)
   card.addEventListener('click', onClick)
 
   const banner = createBlock('card-banner')
@@ -41,9 +56,7 @@ function createDiagram(rows: readonly string[]): HTMLElement {
   grid.ariaHidden = 'true'
   grid.style.setProperty('--columns', String(rows[0]?.length ?? 1))
   grid.append(
-    ...rows.flatMap((row) =>
-      [...row].map((char) => createBlock(char === '@' ? 'me' : char === 'x' ? 'hit' : '')),
-    ),
+    ...rows.flatMap((row) => [...row].map((char) => createBlock(CELLS[char] ?? ''))),
   )
   return grid
 }

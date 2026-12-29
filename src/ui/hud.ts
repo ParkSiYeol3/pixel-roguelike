@@ -2,11 +2,13 @@ import type { Theme } from '../game/area'
 import {
   CLEAR_HEAL,
   ENEMY_COUNT,
+  FIRST_PROMOTION_KILLS,
   PLAYER_HP,
-  PROMOTION_KILLS,
+  SECOND_PROMOTION_KILLS,
   WHETSTONE_ATTACK,
 } from '../game/balance'
-import { isGameOver, type GameState } from '../game/state'
+import { isDoubled, isFirstJob, type SecondJob } from '../game/job'
+import { isGameOver, type GameState, type Player } from '../game/state'
 import { BEGINNER_TILE, JOB_INFO } from './jobInfo'
 import { setSprite } from './sprite'
 
@@ -40,9 +42,14 @@ export function drawHud(state: GameState, bestArea: number) {
 
   const promotionPips = find('#promotion-pips')
   promotionPips.hidden = job !== null
-  drawPips(promotionPips, kills, PROMOTION_KILLS)
+  drawPips(promotionPips, kills, FIRST_PROMOTION_KILLS)
   find('#growth-label').textContent = job ? job.weapon : '전직까지'
-  find('#growth').textContent = job ? job.summary : `${Math.max(0, PROMOTION_KILLS - kills)}마리`
+  find('#growth').textContent = job ? job.summary : `${left(FIRST_PROMOTION_KILLS, kills)}마리`
+  drawStatus(player)
+
+  const nextPromotion = find('#next-promotion')
+  nextPromotion.hidden = player.job === null || !isFirstJob(player.job)
+  nextPromotion.textContent = `2차 전직까지 ${left(SECOND_PROMOTION_KILLS, kills)}마리`
 
   // 체력이 얼마 남지 않으면 화면 가장자리를 붉게 한다.
   document.body.toggleAttribute('data-danger', player.hp > 0 && player.hp <= DANGER_HP)
@@ -53,6 +60,26 @@ export function drawHud(state: GameState, bestArea: number) {
     job?.name ?? '모험가',
     `잡은 적 ${kills}마리`,
   ].join(' · ')
+}
+
+const left = (goal: number, count: number) => Math.max(0, goal - count)
+
+/** 조건이 맞을 때만 켜지는 2차 직업의 힘. 글자 너비가 바뀌지 않게 켜고 끄는 것은 색으로 보여 준다. */
+const STATUS_NAMES: Partial<Record<SecondJob, string>> = {
+  dragoon: '돌진 2배',
+  berserker: '분노 2배',
+  executioner: '처형 2배',
+}
+
+function drawStatus(player: Player) {
+  const { job, blocks } = player
+  const status = find('#status')
+  const text =
+    job === 'guardian' ? `막기 ${blocks}번` : job && !isFirstJob(job) ? STATUS_NAMES[job] : undefined
+
+  status.hidden = text === undefined
+  status.textContent = text ?? ''
+  status.classList.toggle('on', blocks > 0 || isDoubled(player))
 }
 
 export function drawMute(isMuted: boolean) {
