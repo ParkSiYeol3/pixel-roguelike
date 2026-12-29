@@ -1,4 +1,4 @@
-import type { GameMap, Position, Tile } from './map'
+import { distanceBetween, type GameMap, type Position, type Tile } from './map'
 import { createRng, randomInt, type Rng } from './rng'
 
 export const MAP_WIDTH = 40
@@ -78,10 +78,7 @@ function randomRoom(rng: Rng): Room {
 
 function findNearest(room: Room, others: readonly Room[]): Room | undefined {
   const from = centerOf(room)
-  const distanceTo = (other: Room) => {
-    const to = centerOf(other)
-    return Math.abs(from.x - to.x) + Math.abs(from.y - to.y)
-  }
+  const distanceTo = (other: Room) => distanceBetween(from, centerOf(other))
   return others.toSorted((a, b) => distanceTo(a) - distanceTo(b))[0]
 }
 

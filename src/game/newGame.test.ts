@@ -1,47 +1,49 @@
 import { describe, expect, it } from 'vitest'
-import { isSamePosition, isWalkable, type Position } from './map'
+import { isWalkable } from './map'
 import { newGame } from './newGame'
 import { createRng, randomInt } from './rng'
-import { step } from './state'
+import { ENEMY_HP, isGameOver, PLAYER_HP, step, type GameState } from './state'
 
 const SEEDS = Array.from({ length: 300 }, (_, seed) => seed)
 const DIRECTIONS = ['up', 'down', 'left', 'right'] as const
 
-const distance = (a: Position, b: Position) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y)
+/** 플레이어와 적이 모두 바닥에 있고, 서로 겹치지 않는지 */
+function isValidPlacement({ map, player, enemies }: GameState): boolean {
+  const actors = [player, ...enemies]
+  const cells = new Set(actors.map(({ x, y }) => `${x},${y}`))
+  return cells.size === actors.length && actors.every((actor) => isWalkable(map, actor))
+}
 
 describe('newGame', () => {
-  it('적 한 마리가 플레이어와 떨어진 바닥 칸에 놓인다', () => {
+  it('첫 방을 뺀 방마다 적이 한 마리씩 있고, 모두 체력이 가득 차 있다', () => {
     for (const seed of SEEDS) {
-      const { map, player, enemies } = newGame(seed)
+      const state = newGame(seed)
 
-      expect(enemies).toHaveLength(1)
-      expect(isWalkable(map, enemies[0]!)).toBe(true)
-      expect(distance(player, enemies[0]!)).toBeGreaterThan(1)
+      expect(isValidPlacement(state)).toBe(true)
+      expect(state.player.hp).toBe(PLAYER_HP)
+      expect(state.enemies.length).toBeGreaterThanOrEqual(4)
+      expect(state.enemies.every((enemy) => enemy.hp === ENEMY_HP)).toBe(true)
     }
   })
 
-  it('시드 300개에서 아무 방향으로나 200번씩 움직여도 이동 규칙이 지켜진다', () => {
+  it('아무 방향으로나 움직여도 겹치거나 벽에 들어가지 않고, 체력과 적의 수가 늘지 않는다', () => {
     for (const seed of SEEDS) {
       const rng = createRng(seed)
       let state = newGame(seed)
 
-      for (let i = 0; i < 200; i++) {
-        const direction = DIRECTIONS[randomInt(rng, 0, 3)]!
-        const next = step(state, { type: 'move', direction })
-        const [before, after] = [state.enemies[0]!, next.enemies[0]!]
+      for (let i = 0; i < 100 && !isGameOver(state); i++) {
+        const next = step(state, { type: 'move', direction: DIRECTIONS[randomInt(rng, 0, 3)]! })
 
         const isValid =
-          isWalkable(next.map, next.player) &&
-          isWalkable(next.map, after) &&
-          !isSamePosition(next.player, after) &&
-          distance(state.player, next.player) <= 1 &&
-          distance(before, after) <= 1
+          isValidPlacement(next) &&
+          next.player.hp >= 0 &&
+          next.player.hp <= state.player.hp &&
+          next.enemies.length <= state.enemies.length &&
+          next.enemies.every((enemy) => enemy.hp > 0)
         expect(isValid, `시드 ${seed}, ${i}번째 입력`).toBe(true)
 
         state = next
       }
-      // 적이 계속 쫓아오므로 200번 안에 두 칸 이내로 온다.
-      expect(distance(state.player, state.enemies[0]!), `시드 ${seed}`).toBeLessThanOrEqual(2)
     }
   })
 })

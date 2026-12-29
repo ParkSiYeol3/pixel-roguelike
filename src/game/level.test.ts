@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseLevel } from './level'
+import { ENEMY_HP, PLAYER_HP } from './state'
 
 describe('parseLevel', () => {
   it('글자 맵을 타일, 시작 위치, 적 위치로 바꾼다', () => {
@@ -12,8 +13,8 @@ describe('parseLevel', () => {
           ['floor', 'floor'],
         ],
       },
-      player: { x: 0, y: 1 },
-      enemies: [{ x: 1, y: 1 }],
+      player: { x: 0, y: 1, hp: PLAYER_HP },
+      enemies: [{ x: 1, y: 1, hp: ENEMY_HP }],
     })
   })
 

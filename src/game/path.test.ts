@@ -1,46 +1,55 @@
 import { describe, expect, it } from 'vitest'
 import { parseLevel } from './level'
-import { nextStepToward } from './path'
+import { findPath } from './path'
 
-/** e에서 @까지 가는 첫 칸 */
-const firstStep = (rows: string[]) => {
+/** e에서 @까지 가는 길. 보기 쉽게 [x, y]로 바꾼다. */
+const pathOf = (rows: string[]) => {
   const { map, player, enemies } = parseLevel(rows)
-  return nextStepToward(map, enemies[0]!, player)
+  return findPath(map, enemies[0]!, player).map(({ x, y }) => [x, y])
 }
 
-describe('nextStepToward', () => {
-  it('바로 이어진 길이면 그쪽으로 한 칸 간다', () => {
-    expect(firstStep(['e..@'])).toEqual({ x: 1, y: 0 })
+describe('findPath', () => {
+  it('다음 칸부터 목표 칸까지 차례로 돌려준다', () => {
+    expect(pathOf(['e..@'])).toEqual([
+      [1, 0],
+      [2, 0],
+      [3, 0],
+    ])
   })
 
   it('벽이 막고 있으면 멀어지는 방향이라도 돌아가는 길을 고른다', () => {
-    expect(
-      firstStep([
-        '.....', //
-        '.###.',
-        '.e#@.',
-        '####.',
-      ]),
-    ).toEqual({ x: 0, y: 2 })
+    const path = pathOf([
+      '.....', //
+      '.###.',
+      '.e#@.',
+      '####.',
+    ])
+
+    expect(path[0]).toEqual([0, 2])
+    expect(path).toHaveLength(10)
   })
 
   it('길이 둘이면 짧은 쪽을 고른다', () => {
-    expect(
-      firstStep([
-        '......',
-        '.####.',
-        '.#e..@',
-        '.#.###',
-        '...###',
-      ]),
-    ).toEqual({ x: 3, y: 2 })
+    const path = pathOf([
+      '......', //
+      '.####.',
+      '.#e..@',
+      '.#.###',
+      '...###',
+    ])
+
+    expect(path).toEqual([
+      [3, 2],
+      [4, 2],
+      [5, 2],
+    ])
   })
 
-  it('바로 옆이면 목표 칸을 돌려준다', () => {
-    expect(firstStep(['e@'])).toEqual({ x: 1, y: 0 })
+  it('바로 옆이면 목표 칸 하나만 돌려준다', () => {
+    expect(pathOf(['e@'])).toEqual([[1, 0]])
   })
 
-  it('길이 없으면 제자리를 돌려준다', () => {
-    expect(firstStep(['e#@'])).toEqual({ x: 0, y: 0 })
+  it('길이 없으면 빈 배열을 돌려준다', () => {
+    expect(pathOf(['e#@'])).toEqual([])
   })
 })

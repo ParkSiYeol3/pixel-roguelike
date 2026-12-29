@@ -1,5 +1,5 @@
-import type { Position, Tile } from './map'
-import type { GameState } from './state'
+import type { Tile } from './map'
+import { ENEMY_HP, PLAYER_HP, type Actor, type GameState } from './state'
 
 /**
  * 글자로 그린 맵을 게임 상태로 바꾼다. #: 벽, .: 바닥, @: 시작 위치(바닥), e: 적(바닥)
@@ -7,8 +7,8 @@ import type { GameState } from './state'
  */
 export function parseLevel(rows: readonly string[]): GameState {
   const width = rows[0]?.length ?? 0
-  let player: Position | undefined
-  const enemies: Position[] = []
+  let player: Actor | undefined
+  const enemies: Actor[] = []
 
   const tiles = rows.map((row, y) => {
     if (row.length !== width) {
@@ -18,11 +18,11 @@ export function parseLevel(rows: readonly string[]): GameState {
       if (char === '#') return 'wall'
       if (char === '.') return 'floor'
       if (char === '@') {
-        player = { x, y }
+        player = { x, y, hp: PLAYER_HP }
         return 'floor'
       }
       if (char === 'e') {
-        enemies.push({ x, y })
+        enemies.push({ x, y, hp: ENEMY_HP })
         return 'floor'
       }
       throw new Error(`맵에 모르는 글자가 있습니다: ${char}`)
