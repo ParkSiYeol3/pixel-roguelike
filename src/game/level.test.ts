@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { parseLevel } from './level'
 
 describe('parseLevel', () => {
-  it('글자 맵을 타일과 시작 위치로 바꾼다', () => {
-    expect(parseLevel(['##', '@.'])).toEqual({
+  it('글자 맵을 타일, 시작 위치, 적 위치로 바꾼다', () => {
+    expect(parseLevel(['##', '@e'])).toEqual({
       map: {
         width: 2,
         height: 2,
@@ -13,6 +13,7 @@ describe('parseLevel', () => {
         ],
       },
       player: { x: 0, y: 1 },
+      enemies: [{ x: 1, y: 1 }],
     })
   })
 

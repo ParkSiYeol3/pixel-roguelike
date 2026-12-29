@@ -24,6 +24,17 @@ export function neighborAt({ x, y }: Position, direction: Direction): Position {
   return { x: x + offset.x, y: y + offset.y }
 }
 
+/** 상하좌우 네 칸. 대각선은 넣지 않는다. */
+export function neighborsOf(position: Position): Position[] {
+  return (['up', 'down', 'left', 'right'] as const).map((direction) =>
+    neighborAt(position, direction),
+  )
+}
+
+export function isSamePosition(a: Position, b: Position): boolean {
+  return a.x === b.x && a.y === b.y
+}
+
 /** 맵 밖은 타일이 없으므로 false가 된다. */
 export function isWalkable(map: GameMap, { x, y }: Position): boolean {
   return map.tiles[y]?.[x] === 'floor'

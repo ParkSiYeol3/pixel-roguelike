@@ -2,12 +2,13 @@ import type { Position, Tile } from './map'
 import type { GameState } from './state'
 
 /**
- * 글자로 그린 맵을 게임 상태로 바꾼다. #: 벽, .: 바닥, @: 시작 위치(바닥)
+ * 글자로 그린 맵을 게임 상태로 바꾼다. #: 벽, .: 바닥, @: 시작 위치(바닥), e: 적(바닥)
  * 테스트에서 작은 맵을 눈에 보이게 적을 때 쓴다.
  */
 export function parseLevel(rows: readonly string[]): GameState {
   const width = rows[0]?.length ?? 0
   let player: Position | undefined
+  const enemies: Position[] = []
 
   const tiles = rows.map((row, y) => {
     if (row.length !== width) {
@@ -20,11 +21,15 @@ export function parseLevel(rows: readonly string[]): GameState {
         player = { x, y }
         return 'floor'
       }
+      if (char === 'e') {
+        enemies.push({ x, y })
+        return 'floor'
+      }
       throw new Error(`맵에 모르는 글자가 있습니다: ${char}`)
     })
   })
 
   if (!player) throw new Error('맵에 시작 위치(@)가 없습니다.')
 
-  return { map: { width, height: rows.length, tiles }, player }
+  return { map: { width, height: rows.length, tiles }, player, enemies }
 }
