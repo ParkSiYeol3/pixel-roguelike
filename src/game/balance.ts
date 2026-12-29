@@ -12,10 +12,13 @@ export const ENEMY_COUNT = 7
 
 export const POTION_COUNT = 2
 export const POTION_HEAL = 4
-export const WHETSTONE_COUNT = 1
+/** 숫돌은 지역의 마지막 적이 떨어뜨린다. 바닥에 두면 싸우지 않고 줍기만 해도 똑같이 강해진다. */
 export const WHETSTONE_ATTACK = 1
 
 /** 지역을 지날수록 적이 강해진다. areaNumber는 1부터 센다. */
 export function enemyStats(areaNumber: number): { readonly hp: number; readonly attack: number } {
   return { hp: 2 * areaNumber, attack: 1 + Math.floor((areaNumber - 1) / 4) }
 }
+
+/** 지역의 적을 모두 잡으면 회복하는 체력 */
+export const CLEAR_HEAL = 4

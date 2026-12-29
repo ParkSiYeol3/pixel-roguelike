@@ -3,7 +3,6 @@ import {
   ENEMY_SIGHT,
   enemyStats,
   POTION_COUNT,
-  WHETSTONE_COUNT,
 } from './balance'
 import { distanceBetween, type GameMap, type Position } from './map'
 import { generateCave } from './maps/cave'
@@ -64,7 +63,7 @@ export function createArea(seed: number, areaNumber: number, previousTheme?: The
   const itemSpots = pickSpread(
     rng,
     cells.filter((cell) => isFree(cell) && cell.distance > 3),
-    POTION_COUNT + WHETSTONE_COUNT,
+    POTION_COUNT,
     8,
   )
 
@@ -74,7 +73,7 @@ export function createArea(seed: number, areaNumber: number, previousTheme?: The
     start,
     exit,
     enemies: enemySpots.map((spot) => ({ ...spot, ...enemyStats(areaNumber) })),
-    items: itemSpots.map((spot, i) => ({ ...spot, kind: i < POTION_COUNT ? 'potion' : 'whetstone' })),
+    items: itemSpots.map((spot) => ({ ...spot, kind: 'potion' })),
   }
 }
 

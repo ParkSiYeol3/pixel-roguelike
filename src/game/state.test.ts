@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  CLEAR_HEAL,
   ENEMY_SIGHT,
   enemyStats,
   PLAYER_ATTACK,
@@ -128,10 +129,11 @@ describe('step: 전투', () => {
   })
 
   it('체력이 다 떨어진 적은 사라지고 반격하지 않는다', () => {
-    let state = parseLevel(['.@e.'])
+    // 멀리 있는 적은 남는다. 모두 잡으면 체력을 회복하기 때문이다.
+    let state = parseLevel([`.@e${'.'.repeat(ENEMY_SIGHT + 1)}e`])
     for (let i = 0; i < ENEMY_HP; i++) state = step(state, move('right'))
 
-    expect(state.enemies).toEqual([])
+    expect(state.enemies).toHaveLength(1)
     // 마지막 공격 전까지만 맞는다.
     expect(state.player.hp).toBe(PLAYER_HP - (ENEMY_HP - 1))
   })
@@ -186,6 +188,14 @@ describe('step: 아이템', () => {
     expect(next.items).toHaveLength(1)
   })
 
+  it('물약을 남겨 둔 칸에 숫돌이 겹쳐 있어도 숫돌은 쓴다', () => {
+    const potion = parseLevel(['@p'])
+    const both: GameState = { ...potion, items: [...potion.items, { x: 1, y: 0, kind: 'whetstone' }] }
+
+    expect(step(both, move('right')).items).toEqual(potion.items)
+    expect(step(withPlayer(both, { hp: 1 }), move('right')).items).toEqual([])
+  })
+
   it('숫돌을 밟으면 공격력이 오르고, 그만큼 적의 체력을 더 깎는다', () => {
     const sharpened = step(parseLevel(['@w']), move('right'))
     expect(sharpened.player.attack).toBe(PLAYER_ATTACK + WHETSTONE_ATTACK)
@@ -193,6 +203,43 @@ describe('step: 아이템', () => {
 
     const strong = withPlayer(parseLevel(['@e.']), { attack: ENEMY_HP })
     expect(step(strong, move('right')).enemies).toEqual([])
+  })
+})
+
+describe('step: 적을 잡은 보상', () => {
+  const strong = { hp: 1, attack: ENEMY_HP }
+
+  it('잡은 적의 수를 센다', () => {
+    const next = step(withPlayer(parseLevel(['e@e']), strong), move('right'))
+
+    expect(next.kills).toBe(1)
+    expect(step(parseLevel(['.@e']), move('right')).kills).toBe(0)
+  })
+
+  it('지역의 적을 모두 잡으면 체력을 회복한다', () => {
+    const cleared = step(withPlayer(parseLevel(['@e']), strong), move('right'))
+    expect(cleared.player.hp).toBe(1 + CLEAR_HEAL)
+
+    const almostFull = withPlayer(parseLevel(['@e']), { ...strong, hp: PLAYER_HP - 1 })
+    expect(step(almostFull, move('right')).player.hp).toBe(PLAYER_HP)
+  })
+
+  it('마지막 적은 쓰러진 자리에 숫돌을 떨어뜨린다', () => {
+    const cleared = step(withPlayer(parseLevel(['@e']), strong), move('right'))
+    expect(cleared.items).toEqual([{ x: 1, y: 0, kind: 'whetstone' }])
+
+    const taken = step(cleared, move('right'))
+    expect(taken.items).toEqual([])
+    expect(taken.player.attack).toBe(strong.attack + WHETSTONE_ATTACK)
+  })
+
+  it('적이 남아 있거나, 원래 적이 없던 지역에서는 보상이 없다', () => {
+    const oneLeft = withPlayer(parseLevel([`@e${'.'.repeat(ENEMY_SIGHT)}e`]), strong)
+    const empty = withPlayer(parseLevel(['@.']), strong)
+
+    for (const state of [oneLeft, empty]) {
+      expect(step(state, move('right'))).toMatchObject({ items: [], player: { hp: 1 } })
+    }
   })
 })
 
@@ -222,7 +269,7 @@ describe('newGame', () => {
   it('첫 지역에서 체력이 가득 찬 채로 시작한다', () => {
     const state = newGame(1)
 
-    expect(state).toMatchObject({ seed: 1, areaNumber: 1, theme: 'cellar' })
+    expect(state).toMatchObject({ seed: 1, areaNumber: 1, theme: 'cellar', kills: 0 })
     expect(state.player).toMatchObject({ hp: PLAYER_HP, attack: PLAYER_ATTACK })
   })
 })

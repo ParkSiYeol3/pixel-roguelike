@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createArea, type Theme } from './area'
-import { ENEMY_COUNT, ENEMY_SIGHT, enemyStats, POTION_COUNT, WHETSTONE_COUNT } from './balance'
+import { ENEMY_COUNT, ENEMY_SIGHT, enemyStats, POTION_COUNT } from './balance'
 import { isWalkable } from './map'
 import { findPath } from './path'
 
@@ -31,8 +31,8 @@ describe('createArea', () => {
 
       expect(enemies).toHaveLength(ENEMY_COUNT)
       expect(enemies.every(({ hp }) => hp === enemyStats(3).hp)).toBe(true)
-      expect(items.filter(({ kind }) => kind === 'potion')).toHaveLength(POTION_COUNT)
-      expect(items.filter(({ kind }) => kind === 'whetstone')).toHaveLength(WHETSTONE_COUNT)
+      // 숫돌은 바닥에 놓이지 않고, 마지막 적이 떨어뜨린다.
+      expect(items.map(({ kind }) => kind)).toEqual(Array(POTION_COUNT).fill('potion'))
       expect([...spots, ...items].every((cell) => isWalkable(map, cell))).toBe(true)
       expect(countCells(spots)).toBe(spots.length)
       expect(countCells(itemSpots)).toBe(itemSpots.length)

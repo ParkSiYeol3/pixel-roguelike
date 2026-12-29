@@ -54,6 +54,7 @@ export function parseLevel(rows: readonly string[]): GameState {
     theme: 'cellar',
     map: { width, height: rows.length, tiles },
     player,
+    kills: 0,
     exit,
     enemies,
     items,

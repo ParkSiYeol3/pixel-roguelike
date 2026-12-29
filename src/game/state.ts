@@ -2,6 +2,7 @@
 
 import { createArea, type Actor, type Area, type Item } from './area'
 import {
+  CLEAR_HEAL,
   ENEMY_SIGHT,
   PLAYER_ATTACK,
   PLAYER_HP,
@@ -26,6 +27,8 @@ export type GameState = Omit<Area, 'start'> & {
   /** 몇 번째 지역인지. 1부터 센다. */
   readonly areaNumber: number
   readonly player: Actor
+  /** 지금까지 잡은 적의 수 */
+  readonly kills: number
 }
 
 export function newGame(seed: number): GameState {
@@ -35,6 +38,7 @@ export function newGame(seed: number): GameState {
     seed,
     areaNumber: 1,
     player: { ...start, hp: PLAYER_HP, attack: PLAYER_ATTACK },
+    kills: 0,
   }
 }
 
@@ -45,58 +49,93 @@ export function isGameOver(state: GameState): boolean {
 /**
  * 다음 상태 = step(지금 상태, 행동)
  * 받은 상태는 고치지 않는다.
- * 가려는 칸에 적이 있으면 공격하고, 비어 있으면 움직여서 아이템을 쓴다. 그다음 적이 행동한다.
- * 출구를 밟으면 적의 차례 없이 바로 다음 지역으로 간다.
- * 벽에 막히거나 이미 쓰러졌으면 턴이 지나지 않고, 받은 상태를 그대로 돌려준다.
+ * 할 수 없는 행동이면 턴이 지나지 않고, 받은 상태를 그대로 돌려준다.
  */
 export function step(state: GameState, action: Action): GameState {
-  const target = neighborAt(state.player, action.direction)
-
-  if (isGameOver(state) || !isWalkable(state.map, target)) return state
-
-  const isAttack = state.enemies.some((enemy) => isSamePosition(enemy, target))
-  const acted = isAttack
-    ? { ...state, enemies: attackAt(state.enemies, target, state.player.attack) }
-    : takeItem({ ...state, player: moveTo(state.player, target) })
-
-  if (isSamePosition(acted.player, acted.exit)) return enterNextArea(acted)
-  return runEnemyTurn(acted)
+  if (isGameOver(state)) return state
+  return moveOrAttack(state, action.direction)
 }
 
-/** 체력과 공격력은 그대로 가지고 다음 지역으로 간다. */
-function enterNextArea({ seed, areaNumber, theme, player }: GameState): GameState {
+/**
+ * 공격할 적이 있으면 공격하고, 없으면 움직여서 아이템을 쓴다. 그다음 적이 행동한다.
+ * 출구를 밟으면 적의 차례 없이 바로 다음 지역으로 간다.
+ */
+function moveOrAttack(state: GameState, direction: Direction): GameState {
+  const { map, player, enemies, exit } = state
+  const front = neighborAt(player, direction)
+  if (!isWalkable(map, front)) return state
+
+  if (enemies.some((enemy) => isSamePosition(enemy, front))) {
+    const hit = enemies.map((enemy) =>
+      isSamePosition(enemy, front) ? hurt(enemy, player.attack) : enemy,
+    )
+    return finishTurn(state, { ...state, enemies: hit.filter(isAlive) })
+  }
+
+  const moved = takeItems({ ...state, player: moveTo(player, front) })
+  return isSamePosition(front, exit) ? enterNextArea(moved) : finishTurn(state, moved)
+}
+
+/** 적의 차례를 마치고, 이번 턴에 잡은 적을 센다. before는 플레이어가 행동하기 전의 상태다. */
+function finishTurn(before: GameState, acted: GameState): GameState {
+  const next = runEnemyTurn(acted)
+  const kills = before.kills + before.enemies.length - next.enemies.length
+
+  const lastEnemy = before.enemies[0]
+  const isCleared = lastEnemy !== undefined && next.enemies.length === 0
+  if (!isCleared || isGameOver(next)) return { ...next, kills }
+
+  // 지역의 적을 모두 잡으면 체력을 회복하고, 적이 있던 자리에 숫돌이 떨어진다.
+  return {
+    ...next,
+    kills,
+    player: heal(next.player, CLEAR_HEAL),
+    items: [...next.items, { x: lastEnemy.x, y: lastEnemy.y, kind: 'whetstone' }],
+  }
+}
+
+/** 체력, 공격력, 잡은 수는 그대로 가지고 다음 지역으로 간다. */
+function enterNextArea({ seed, areaNumber, theme, player, kills }: GameState): GameState {
   const next = areaNumber + 1
   const { start, ...area } = createArea(seed, next, theme)
-  return { ...area, seed, areaNumber: next, player: moveTo(player, start) }
+  return { ...area, seed, areaNumber: next, player: moveTo(player, start), kills }
 }
 
-function moveTo(actor: Actor, { x, y }: Position): Actor {
+function moveTo<T extends Actor>(actor: T, { x, y }: Position): T {
   return { ...actor, x, y }
 }
 
-/** 그 칸에 있는 적의 체력을 깎고, 체력이 다 떨어진 적은 뺀다. */
-function attackAt(enemies: readonly Actor[], target: Position, attack: number): readonly Actor[] {
-  return enemies
-    .map((enemy) => (isSamePosition(enemy, target) ? { ...enemy, hp: enemy.hp - attack } : enemy))
-    .filter((enemy) => enemy.hp > 0)
+function hurt<T extends Actor>(actor: T, damage: number): T {
+  return { ...actor, hp: Math.max(0, actor.hp - damage) }
+}
+
+function heal(player: Actor, amount: number): Actor {
+  return { ...player, hp: Math.min(PLAYER_HP, player.hp + amount) }
+}
+
+function isAlive({ hp }: Actor): boolean {
+  return hp > 0
 }
 
 /** 밟은 칸의 아이템을 바로 쓴다. 체력이 가득 차 있으면 물약은 그 자리에 남겨 둔다. */
-function takeItem(state: GameState): GameState {
-  const item = state.items.find((other) => isSamePosition(other, state.player))
-  if (!item || (item.kind === 'potion' && state.player.hp >= PLAYER_HP)) return state
+function takeItems(state: GameState): GameState {
+  const { player, items } = state
+  const taken = items.filter(
+    (item) => isSamePosition(item, player) && (item.kind !== 'potion' || player.hp < PLAYER_HP),
+  )
+  if (taken.length === 0) return state
 
   return {
     ...state,
-    player: applyItem(state.player, item),
-    items: state.items.filter((other) => other !== item),
+    player: taken.reduce(applyItem, player),
+    items: items.filter((item) => !taken.includes(item)),
   }
 }
 
 function applyItem(player: Actor, item: Item): Actor {
   switch (item.kind) {
     case 'potion':
-      return { ...player, hp: Math.min(PLAYER_HP, player.hp + POTION_HEAL) }
+      return heal(player, POTION_HEAL)
     case 'whetstone':
       return { ...player, attack: player.attack + WHETSTONE_ATTACK }
   }
@@ -104,9 +143,9 @@ function applyItem(player: Actor, item: Item): Actor {
 
 /** 적이 차례로 행동한다. 바로 옆이면 공격하고, 가까우면 한 칸 다가오고, 멀면 가만히 있는다. */
 function runEnemyTurn(state: GameState): GameState {
-  const { map, player, enemies } = state
-  const moved = [...enemies]
-  let hp = player.hp
+  const { map, enemies } = state
+  let player = state.player
+  const acted = [...enemies]
 
   enemies.forEach((enemy, i) => {
     // 확실히 먼 적은 길을 찾아 볼 필요가 없다.
@@ -117,13 +156,13 @@ function runEnemyTurn(state: GameState): GameState {
 
     if (!next || path.length > ENEMY_SIGHT) return
     if (path.length === 1) {
-      hp = Math.max(0, hp - enemy.attack)
+      player = hurt(player, enemy.attack)
       return
     }
     // 다른 적이 있는 칸에는 들어가지 않는다.
-    if (moved.some((other) => isSamePosition(other, next))) return
-    moved[i] = moveTo(enemy, next)
+    if (acted.some((other) => isSamePosition(other, next))) return
+    acted[i] = moveTo(enemy, next)
   })
 
-  return { ...state, player: { ...player, hp }, enemies: moved }
+  return { ...state, player, enemies: acted }
 }
