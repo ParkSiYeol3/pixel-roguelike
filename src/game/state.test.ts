@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseLevel } from './level'
-import { step, type Direction } from './state'
+import type { Direction } from './map'
+import { step } from './state'
 
 const move = (direction: Direction) => ({ type: 'move', direction }) as const
 

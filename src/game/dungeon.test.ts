@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { generateDungeon, isTouching, MAP_HEIGHT, MAP_WIDTH } from './dungeon'
+import { isWalkable, type GameMap, type Position } from './map'
 import { newGame } from './newGame'
-import { isWalkable, type GameMap, type Position } from './state'
 
 const SEEDS = Array.from({ length: 300 }, (_, seed) => seed)
 

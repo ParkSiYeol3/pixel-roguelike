@@ -1,4 +1,5 @@
-import type { GameState, Position, Tile } from './state'
+import type { Position, Tile } from './map'
+import type { GameState } from './state'
 
 /**
  * 글자로 그린 맵을 게임 상태로 바꾼다. #: 벽, .: 바닥, @: 시작 위치(바닥)

@@ -1,4 +1,5 @@
-import type { Action, Direction } from '../game/state'
+import type { Direction } from '../game/map'
+import type { Action } from '../game/state'
 
 // event.key가 아니라 event.code(자판 위치)를 쓴다.
 // 한글 입력 상태에서 W를 누르면 key는 'ㅈ'이지만 code는 그대로 'KeyW'다.

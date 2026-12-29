@@ -1,5 +1,5 @@
+import type { GameMap, Position, Tile } from './map'
 import { createRng, randomInt, type Rng } from './rng'
-import type { GameMap, Position, Tile } from './state'
 
 export const MAP_WIDTH = 40
 export const MAP_HEIGHT = 22
