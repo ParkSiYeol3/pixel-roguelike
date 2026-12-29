@@ -314,9 +314,10 @@ a:focus-visible {
 .job-banner {
   display: flex;
   justify-content: center;
-  width: 100%;
-  margin-bottom: 8px;
-  padding: 16px 0 24px;
+  /* 테두리와 2px 겹쳐서 그 사이로 배경이 비치지 않게 한다. */
+  width: calc(100% + 4px);
+  margin: -2px -2px 8px;
+  padding: 18px 0 24px;
   background: var(--job);
   /* 깃발 끝처럼 가운데가 파인 모양 */
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 16px), 0 100%);
