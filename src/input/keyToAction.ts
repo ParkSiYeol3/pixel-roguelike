@@ -16,12 +16,21 @@ const DIRECTION_BY_CODE: Partial<Record<string, Direction>> = {
 
 type KeyInput = Pick<KeyboardEvent, 'code' | 'repeat' | 'altKey' | 'ctrlKey' | 'metaKey'>
 
+/**
+ * 한 번 누르면 한 번만 행동하도록, 누르고 있을 때 반복되는 입력은 무시한다.
+ * Cmd+S, Cmd+R 같은 브라우저 단축키도 게임 입력으로 보지 않는다.
+ */
+function isSinglePress(event: KeyInput): boolean {
+  return !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey
+}
+
+export function isRestartKey(event: KeyInput): boolean {
+  return isSinglePress(event) && event.code === 'KeyR'
+}
+
 /** 게임에서 쓰지 않는 키면 null을 돌려준다. */
 export function keyToAction(event: KeyInput): Action | null {
-  // 한 번 누르면 한 칸만 움직이도록, 누르고 있을 때 반복되는 입력은 무시한다.
-  if (event.repeat) return null
-  // Cmd+S, Ctrl+D 같은 브라우저 단축키는 이동으로 보지 않는다.
-  if (event.altKey || event.ctrlKey || event.metaKey) return null
+  if (!isSinglePress(event)) return null
 
   const direction = DIRECTION_BY_CODE[event.code]
   return direction ? { type: 'move', direction } : null

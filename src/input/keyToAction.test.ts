@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { keyToAction } from './keyToAction'
+import { isRestartKey, keyToAction } from './keyToAction'
 
-const press = (code: string, options = {}) =>
-  keyToAction({ code, repeat: false, altKey: false, ctrlKey: false, metaKey: false, ...options })
+const keyInput = (code: string, options = {}) => ({
+  code,
+  repeat: false,
+  altKey: false,
+  ctrlKey: false,
+  metaKey: false,
+  ...options,
+})
+const press = (code: string, options = {}) => keyToAction(keyInput(code, options))
 
 describe('keyToAction', () => {
   it.each([
@@ -23,5 +30,13 @@ describe('keyToAction', () => {
     expect(press('KeyW', { repeat: true })).toBeNull()
     expect(press('KeyS', { metaKey: true })).toBeNull()
     expect(press('KeyD', { ctrlKey: true })).toBeNull()
+  })
+})
+
+describe('isRestartKey', () => {
+  it('R 키만 다시 시작으로 보고, 새로고침 단축키(Cmd+R)는 무시한다', () => {
+    expect(isRestartKey(keyInput('KeyR'))).toBe(true)
+    expect(isRestartKey(keyInput('KeyW'))).toBe(false)
+    expect(isRestartKey(keyInput('KeyR', { metaKey: true }))).toBe(false)
   })
 })
