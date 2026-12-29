@@ -1,9 +1,9 @@
 import Phaser from 'phaser'
-import { MAP_HEIGHT, MAP_WIDTH } from './game/map'
 import { newGame, type GameState } from './game/state'
 import { parseSeed } from './input/parseSeed'
+import { listenTouchPad } from './input/touchPad'
 import { DungeonScene } from './scenes/DungeonScene'
-import { TILE_SIZE } from './scenes/tiles'
+import { fitView } from './scenes/fitView'
 
 const seedLink = document.querySelector<HTMLAnchorElement>('#seed')!
 
@@ -27,19 +27,24 @@ document.querySelector<HTMLElement>('#mute')!.addEventListener('click', (event) 
   if (event.currentTarget instanceof HTMLElement) event.currentTarget.blur()
 })
 
+listenTouchPad((direction) => scene.move(direction))
+
+const mapArea = document.querySelector<HTMLElement>('#game')!
+const { zoom, width, height } = fitView(mapArea.clientWidth, mapArea.clientHeight)
+
 const game = new Phaser.Game({
-  parent: 'game',
-  width: MAP_WIDTH * TILE_SIZE,
-  height: MAP_HEIGHT * TILE_SIZE,
+  parent: mapArea,
+  width,
+  height,
   // 배경은 페이지의 색이 비치게 한다.
   transparent: true,
   pixelArt: true,
-  scale: {
-    // 창에 들어가는 가장 큰 정수 배율로 키운다. 1.5배 같은 배율은 픽셀 크기가 고르지 않다.
-    zoom: Phaser.Scale.MAX_ZOOM,
-    autoCenter: Phaser.Scale.CENTER_BOTH,
-  },
+  scale: { zoom, autoCenter: Phaser.Scale.CENTER_BOTH },
   scene,
 })
 
-window.addEventListener('resize', () => game.scale.setMaxZoom())
+// 창의 크기뿐 아니라 옆에 있는 칸의 높이가 바뀔 때도 맵의 자리가 달라져서, 창 대신 맵의 자리를 지켜본다.
+new ResizeObserver(() => {
+  const { zoom, width, height } = fitView(mapArea.clientWidth, mapArea.clientHeight)
+  game.scale.setZoom(zoom).resize(width, height)
+}).observe(mapArea)

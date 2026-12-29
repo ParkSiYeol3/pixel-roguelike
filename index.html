@@ -3,6 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#181425" />
     <title>픽셀 로그라이크</title>
     <!-- 아이콘은 7단계에서 넣는다. 그 전까지 favicon.ico 404를 막는다. -->
     <link rel="icon" href="data:," />
@@ -52,6 +53,13 @@
         <span><i class="sprite" style="--column: 7; --row: 9"></i>물약: 체력 +4</span>
         <span><i class="sprite" style="--column: 6; --row: 8"></i>숫돌: 공격력 +1</span>
       </section>
+      <canvas id="minimap" aria-hidden="true"></canvas>
+      <div id="touch-pad" role="group" aria-label="이동">
+        <button type="button" data-direction="up" aria-label="위"></button>
+        <button type="button" data-direction="left" aria-label="왼쪽"></button>
+        <button type="button" data-direction="right" aria-label="오른쪽"></button>
+        <button type="button" data-direction="down" aria-label="아래"></button>
+      </div>
     </footer>
 
     <div id="job-picker" class="overlay" role="dialog" aria-labelledby="job-heading" hidden>
@@ -62,6 +70,7 @@
 
     <div id="encounter" class="overlay" role="dialog" aria-labelledby="encounter-heading" hidden>
       <h2 id="encounter-heading">새로운 적</h2>
+      <p class="touch-only">카드를 누르면 계속합니다.</p>
       <div id="encounter-card"></div>
     </div>
 

@@ -14,10 +14,12 @@
   --gold: #feae34;
   --red: #e43b44;
   --blue: #0099db;
+  /* 지역마다 바뀌는 배경색. 처음 값은 성 지하의 색이다. */
+  --theme: #262b44;
 
   /* 픽셀 폰트는 12px의 배수일 때만 또렷하다. 작은 한글은 알아보기 어려워서 제목과 숫자에만 쓴다. */
   --pixel: 12px/1.4 'Galmuri11', system-ui, sans-serif;
-  --pixel-large: 24px/1.2 'Galmuri11', system-ui, sans-serif;
+  --pixel-large: 24px/28px 'Galmuri11', system-ui, sans-serif;
 
   /* 맵을 가리지 않고 막대를 둘 수 있는 높이. 아래 .bar의 설명을 본다. */
   --bar-room: calc(32px + (100vh - 704px) / 2);
@@ -41,24 +43,26 @@ body,
   overflow: hidden;
 }
 
+html {
+  /* 버튼을 빠르게 두 번 누르거나 아래로 쓸 때, 화면이 커지거나 새로 고쳐지지 않게 한다. */
+  touch-action: manipulation;
+  overscroll-behavior: none;
+}
+
 body {
-  background: #262b44;
+  background: var(--theme);
   color: var(--text);
   font: 14px/1.5 system-ui, sans-serif;
   word-break: keep-all;
 }
 
 /* 지역의 벽과 같은 색이라, 맵과 페이지가 이어져 보인다. */
-body[data-theme='cellar'] {
-  background: #262b44;
-}
-
 body[data-theme='forest'] {
-  background: #265c42;
+  --theme: #265c42;
 }
 
 body[data-theme='cave'] {
-  background: #2b1b2e;
+  --theme: #2b1b2e;
 }
 
 h1,
@@ -263,6 +267,13 @@ b {
   color: #c0cbdc;
 }
 
+/* 휴대폰처럼 작은 화면에서만 쓴다. */
+#minimap,
+#touch-pad,
+.touch-only {
+  display: none;
+}
+
 /* 좁은 창에서는 자리가 모자라서, 전직해서 직업 설명이 길어지면 이미 익숙해진 아이템 설명을 숨긴다. */
 @media (max-width: 1279px) {
   .growth:has(#promotion-pips[hidden]) + .legend {
@@ -284,7 +295,9 @@ b {
 
 /* 카드는 하나씩 아래에서 올라온다. */
 .overlay {
-  animation: appear 150ms ease-out;
+  animation:
+    appear 150ms ease-out,
+    hold 500ms;
 }
 
 .overlay .card {
@@ -301,7 +314,17 @@ b {
 
 /* 쓰러지는 모습을 볼 수 있게 조금 늦게 덮는다. */
 #game-over {
-  animation: appear 300ms 400ms ease-out backwards;
+  animation:
+    appear 300ms 400ms ease-out backwards,
+    hold 900ms;
+}
+
+/* 방향 버튼을 이어서 누르다가 막 올라온 카드를 잘못 누르지 않게, 잠깐 동안은 눌리지 않는다. */
+@keyframes hold {
+  from,
+  to {
+    pointer-events: none;
+  }
 }
 
 @keyframes appear {
@@ -549,6 +572,7 @@ a:focus-visible {
 
 /* 픽셀 모양의 오른쪽 화살표 */
 .route-arrow {
+  flex: none;
   width: 8px;
   height: 12px;
   background: var(--gold);
@@ -594,9 +618,351 @@ a:focus-visible {
     transition: none;
   }
 
-  .overlay,
   .overlay .card,
   body[data-danger] #danger {
     animation: none;
   }
+
+  .overlay {
+    animation: hold 500ms;
+  }
+}
+
+/*
+ * 작은 화면. 막대가 맵을 가리지 않게, 맵과 막대에 자리를 따로 준다.
+ * 세로로 들면 맵 아래에, 가로로 들면 맵의 양옆에 버튼을 둔다.
+ */
+@media (max-width: 1099px), (pointer: coarse) {
+  body {
+    display: grid;
+    grid-template:
+      'area record' auto
+      'enemies enemies' auto
+      'map map' minmax(0, 1fr)
+      'growth growth' auto
+      'legend legend' auto
+      'hero pad' auto
+      'minimap pad' auto / minmax(0, 1fr) auto;
+    gap: 8px 12px;
+    height: 100dvh;
+    padding: 8px 12px 12px;
+    background: var(--ink);
+  }
+
+  #game {
+    grid-area: map;
+    height: auto;
+    margin-inline: -12px;
+    background: var(--theme);
+  }
+
+  .bar {
+    display: contents;
+  }
+
+  .panel {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    height: auto;
+    padding: 0;
+    background: none;
+    clip-path: none;
+  }
+
+  .area {
+    grid-area: area;
+  }
+
+  .enemies {
+    grid-area: enemies;
+  }
+
+  .record {
+    grid-area: record;
+  }
+
+  .hero {
+    grid-area: hero;
+  }
+
+  .growth {
+    grid-area: growth;
+    white-space: normal;
+  }
+
+  /* 긴 설명을 뒤로 보내서, 짧은 것끼리 한 줄에 둔다. */
+  #growth {
+    order: 1;
+  }
+
+  /* 하트를 맨 아랫줄로 보내서 이름과 공격력을 한 줄에 둔다. */
+  .hearts {
+    flex-wrap: wrap;
+    gap: 1px;
+    order: 1;
+  }
+
+  .legend {
+    grid-area: legend;
+  }
+
+  .legend .sprite {
+    --scale: 1;
+  }
+
+  /* 하트와 미니맵이 같은 것을 보여 주거나, 지금 필요하지 않은 것은 뺀다. */
+  .record > :not(#mute),
+  .hero .stat:has(#hp),
+  #enemy-pips {
+    display: none;
+  }
+
+  /* 전직한 뒤에는 익숙해진 아이템 설명 대신 직업 설명을 보여 준다. */
+  .growth:has(#promotion-pips[hidden]) + .legend {
+    display: none;
+  }
+
+  #minimap {
+    display: block;
+    grid-area: minimap;
+    align-self: end;
+    width: 100%;
+    max-width: 240px;
+    background: var(--panel);
+    image-rendering: pixelated;
+  }
+
+  .overlay {
+    justify-content: safe center;
+    padding: 12px;
+    overflow: auto;
+  }
+
+  /* 깃발을 왼쪽에 세우고 카드를 낮게 만들어서, 세 장이 한 화면에 들어가게 한다. */
+  #job-cards {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  #job-cards,
+  #encounter-card,
+  #result-card {
+    justify-content: center;
+    width: 100%;
+    margin-top: 4px;
+  }
+
+  .card,
+  .card.result {
+    display: grid;
+    grid-template: auto auto 1fr / 64px 1fr auto;
+    align-content: start;
+    align-items: start;
+    gap: 0 12px;
+    width: 100%;
+    max-width: 366px;
+    padding: 0 12px 12px 0;
+    text-align: start;
+  }
+
+  .card > * {
+    grid-column: 2 / -1;
+  }
+
+  .card-banner {
+    flex-direction: column;
+    align-items: center;
+    justify-content: start;
+    grid-area: 1 / 1 / span 8;
+    align-self: stretch;
+    width: auto;
+    margin: -2px 0 -14px -2px;
+    padding: 8px 0 20px;
+  }
+
+  .card-banner .sprite {
+    --scale: 3;
+  }
+
+  .card-banner .sprite + .sprite,
+  .card.advanced[data-look='warrior'] .sprite + .sprite {
+    margin: -8px 0 0;
+  }
+
+  .card-title {
+    grid-column: 2;
+    margin-top: 8px;
+  }
+
+  .card-subtitle {
+    grid-column: 2;
+  }
+
+  .card-diagram {
+    grid-area: 1 / 3 / span 2;
+    margin: 12px 0 0;
+    zoom: 0.75;
+  }
+
+  .card-text {
+    margin-top: 4px;
+    padding: 0;
+  }
+
+  .route {
+    justify-content: space-between;
+  }
+
+  .result-row {
+    margin: 0;
+  }
+}
+
+@media (max-width: 1099px) and (orientation: landscape), (pointer: coarse) and (orientation: landscape) {
+  body {
+    grid-template:
+      'area map hero' auto
+      'enemies map growth' auto
+      'legend map pad' 1fr
+      'minimap map pad' auto
+      'record map pad' auto / 172px minmax(0, 1fr) 172px;
+    gap: 6px 12px;
+    padding: 8px 12px;
+  }
+
+  #game {
+    margin: -8px 0;
+  }
+
+  .legend,
+  .growth {
+    align-content: start;
+  }
+
+  .bar > .record {
+    justify-self: start;
+  }
+
+  #job-cards {
+    flex-direction: row;
+  }
+
+  .card.result {
+    grid-template-columns: 64px auto 1fr;
+    grid-auto-flow: dense;
+    max-width: 560px;
+  }
+
+  .card.result > :is(.card-title, .card-subtitle, .route) {
+    grid-column: 2;
+  }
+
+  .route {
+    grid-row: 3 / span 3;
+  }
+
+  .result-row {
+    grid-column: 3;
+  }
+
+  #restart {
+    margin-top: 0;
+    padding-block: 8px;
+  }
+}
+
+/* 가로로 든 휴대폰에서 높이가 모자라면 설명을 빼서 버튼 자리를 남긴다. */
+@media (max-height: 339px) and (orientation: landscape) {
+  .legend,
+  #promotion-pips[hidden] + #growth {
+    display: none;
+  }
+}
+
+/* 손가락으로 쓰는 화면. 방향 버튼을 보여 주고, 없는 자판의 키 이름은 숨긴다. */
+@media (pointer: coarse) {
+  #touch-pad {
+    --size: 56px;
+    display: grid;
+    grid-area: pad;
+    grid-template: repeat(3, var(--size)) / repeat(3, var(--size));
+    align-self: end;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .touch-only {
+    display: block;
+  }
+
+  /* 글자는 그대로 두고 눌리는 자리만 넓힌다. */
+  #mute {
+    margin: -8px;
+    padding: 8px;
+  }
+
+  .key {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) and (max-height: 299px) {
+  #touch-pad {
+    --size: 48px;
+  }
+}
+
+#touch-pad button {
+  display: grid;
+  place-items: center;
+  background: var(--panel);
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#touch-pad button:active {
+  background: var(--gold);
+  color: var(--ink);
+}
+
+/* 픽셀 모양의 화살표. 위를 가리키는 그림 하나를 돌려서 쓴다. */
+#touch-pad button::before {
+  content: '';
+  width: 28px;
+  height: 16px;
+  background: currentcolor;
+  clip-path: polygon(
+    12px 0, 16px 0, 16px 4px, 20px 4px, 20px 8px, 24px 8px, 24px 12px, 28px 12px, 28px 16px, 0 16px,
+    0 12px, 4px 12px, 4px 8px, 8px 8px, 8px 4px, 12px 4px
+  );
+}
+
+#touch-pad [data-direction='up'] {
+  grid-area: 1 / 2;
+}
+
+#touch-pad [data-direction='left'] {
+  grid-area: 2 / 1;
+}
+
+#touch-pad [data-direction='right'] {
+  grid-area: 2 / 3;
+}
+
+#touch-pad [data-direction='down'] {
+  grid-area: 3 / 2;
+}
+
+#touch-pad [data-direction='left']::before {
+  rotate: -90deg;
+}
+
+#touch-pad [data-direction='right']::before {
+  rotate: 90deg;
+}
+
+#touch-pad [data-direction='down']::before {
+  rotate: 180deg;
 }

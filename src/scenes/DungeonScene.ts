@@ -2,7 +2,7 @@ import Phaser from 'phaser'
 import { enemyStats } from '../game/balance'
 import type { Enemy } from '../game/enemy'
 import { isDoubled } from '../game/job'
-import { DIRECTIONS, neighborAt, type GameMap, type Position } from '../game/map'
+import { DIRECTIONS, neighborAt, type Direction, type GameMap, type Position } from '../game/map'
 import {
   isGameOver,
   promotionChoices,
@@ -18,8 +18,10 @@ import { closeEncounter, isEncounterOpen, showNewEnemy } from '../ui/encounter'
 import { drawHud, drawMute } from '../ui/hud'
 import { BEGINNER, JOB_INFO } from '../ui/jobInfo'
 import { drawJobPicker } from '../ui/jobPicker'
+import { drawMinimap } from '../ui/minimap'
 import { drawResult } from '../ui/result'
 import { EFFECT_COLORS, Effects } from './effects'
+import { WORLD_HEIGHT, WORLD_WIDTH } from './fitView'
 import { paintMap } from './paintMap'
 import { loadSounds, playSound, soundOf } from './sounds'
 import {
@@ -49,6 +51,11 @@ export class DungeonScene extends Phaser.Scene {
   private effects!: Effects
   private playerSprite!: Container
   private readonly enemySprites = new Map<number, Container>()
+  /**
+   * 카메라가 따라가는 자리. 주인공이 있는 칸이다.
+   * 주인공 그림을 바로 따라가면, 공격할 때 튀어나가는 동작까지 따라가서 맵이 흔들린다.
+   */
+  private readonly focus = { x: 0, y: 0 }
 
   constructor(private readonly startNewGame: () => GameState) {
     super('dungeon')
@@ -68,6 +75,10 @@ export class DungeonScene extends Phaser.Scene {
     this.thingLayer = this.add.container()
     this.effectLayer = this.add.container()
     this.effects = new Effects(this, this.effectLayer)
+    // 맵이 화면에 다 들어가면 움직이지 않는다. 다 들어가지 않으면 맵 밖이 보이지 않는 데까지만 따라간다.
+    this.cameras.main
+      .setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT)
+      .startFollow(this.focus, true, 1, 1, -TILE_SIZE / 2, -TILE_SIZE / 2)
     this.setMuted(loadFlag(() => localStorage, 'muted'))
     this.previousBest = loadBestArea(() => localStorage)
     this.showState(this.startNewGame())
@@ -78,6 +89,10 @@ export class DungeonScene extends Phaser.Scene {
 
   restartIfOver() {
     if (isGameOver(this.state)) this.scene.restart()
+  }
+
+  move(direction: Direction) {
+    this.play({ type: 'move', direction })
   }
 
   toggleMute() {
@@ -147,7 +162,9 @@ export class DungeonScene extends Phaser.Scene {
       this.paintedMap = map
     }
 
-    this.tweens.killTweensOf(this.thingLayer.list)
+    this.tweens.killTweensOf([...this.thingLayer.list, this.focus])
+    this.focus.x = player.x * TILE_SIZE
+    this.focus.y = player.y * TILE_SIZE
     this.thingLayer.removeAll(true)
     this.addThing(exit, EXIT_TILE).add(this.tile(MARKER_TILE).setTint(EFFECT_COLORS.gold))
     items.forEach((item) => this.addThing(item, ITEM_TILES[item.kind]))
@@ -170,25 +187,27 @@ export class DungeonScene extends Phaser.Scene {
     }
 
     drawHud(state, updateBestArea(() => localStorage, areaNumber))
+    drawMinimap(state)
     drawJobPicker(state, (job) => this.play({ type: 'promote', job }))
     drawResult(state, this.previousBest)
   }
 
-  /** 자리가 바뀐 캐릭터를 원래 자리에서 새 자리로 미끄러지게 한다. */
+  /** 자리가 바뀐 캐릭터를 원래 자리에서 새 자리로 미끄러지게 한다. 카메라도 주인공과 함께 움직인다. */
   private showMovement(before: GameState) {
     if (before.areaNumber !== this.state.areaNumber) return
 
-    const slide = (sprite: Container | undefined, from: Position) => {
+    const slide = (target: Position | undefined, from: Position) => {
       const [x, y] = [from.x * TILE_SIZE, from.y * TILE_SIZE]
-      if (!sprite || (sprite.x === x && sprite.y === y)) return
+      if (!target || (target.x === x && target.y === y)) return
       this.tweens.add({
-        targets: sprite,
-        x: { from: x, to: sprite.x },
-        y: { from: y, to: sprite.y },
+        targets: target,
+        x: { from: x, to: target.x },
+        y: { from: y, to: target.y },
         duration: SLIDE_MS,
       })
     }
     slide(this.playerSprite, before.player)
+    slide(this.focus, before.player)
     before.enemies.forEach((enemy) => slide(this.enemySprites.get(enemy.id), enemy))
   }
 
