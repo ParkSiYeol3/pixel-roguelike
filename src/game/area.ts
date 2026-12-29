@@ -1,9 +1,4 @@
-import {
-  ENEMY_COUNT,
-  ENEMY_SIGHT,
-  enemyKinds,
-  POTION_COUNT,
-} from './balance'
+import { ENEMY_SIGHT, enemyKinds, POTION_COUNT } from './balance'
 import { createEnemy, type Enemy } from './enemy'
 import { distanceBetween, type GameMap, type Position } from './map'
 import { generateCave } from './maps/cave'
@@ -54,11 +49,12 @@ export function createArea(seed: number, areaNumber: number, previousTheme?: The
   const exit = farthest(map, start)
   const isFree = (cell: Position) => distanceBetween(cell, exit) > 0
 
+  const kinds = enemyKinds(areaNumber)
   const enemySpots = pickSpread(
     rng,
     // 시작하자마자 쫓아오지 않도록 떨어뜨려 놓는다.
     cells.filter((cell) => isFree(cell) && cell.distance > ENEMY_SIGHT + 1),
-    ENEMY_COUNT,
+    kinds.length,
     4,
   )
   const itemSpots = pickSpread(
@@ -67,8 +63,6 @@ export function createArea(seed: number, areaNumber: number, previousTheme?: The
     POTION_COUNT,
     8,
   )
-
-  const kinds = enemyKinds(areaNumber)
 
   return {
     theme,

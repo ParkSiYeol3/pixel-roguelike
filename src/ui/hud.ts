@@ -1,7 +1,7 @@
 import type { Theme } from '../game/area'
 import {
   CLEAR_HEAL,
-  ENEMY_COUNT,
+  enemyKinds,
   FIRST_PROMOTION_KILLS,
   PLAYER_HP,
   SECOND_PROMOTION_KILLS,
@@ -31,7 +31,7 @@ export function drawHud(state: GameState, bestArea: number) {
   find('#best').textContent = `${bestArea}번째 지역`
 
   find('#enemy-count').textContent = String(enemies.length)
-  drawPips(find('#enemy-pips'), enemies.length, ENEMY_COUNT)
+  drawPips(find('#enemy-pips'), enemies.length, enemyKinds(areaNumber).length)
   find('#goal').textContent = goalOf(state)
 
   setSprite(find('#portrait'), job?.bodyTile ?? BEGINNER_TILE)

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { createArea, type Theme } from './area'
-import { ENEMY_COUNT, ENEMY_SIGHT, enemyKinds, enemyStats, POTION_COUNT } from './balance'
+import {
+  ENEMY_SIGHT,
+  enemyKinds,
+  enemyStats,
+  FIRST_ENEMY_COUNT,
+  MAX_ENEMY_COUNT,
+  POTION_COUNT,
+} from './balance'
 import { isWalkable } from './map'
 import { findPath } from './path'
 
@@ -29,15 +36,20 @@ describe('createArea', () => {
       const itemSpots = [start, exit, ...items]
       const countCells = (cells: typeof spots) => new Set(cells.map(({ x, y }) => `${x},${y}`)).size
 
-      expect(enemies).toHaveLength(ENEMY_COUNT)
       expect(enemies.map(({ kind }) => kind)).toEqual(enemyKinds(3))
       expect(enemies.every(({ kind, hp }) => hp === enemyStats(3, kind).hp)).toBe(true)
-      expect(new Set(enemies.map(({ id }) => id)).size).toBe(ENEMY_COUNT)
+      expect(new Set(enemies.map(({ id }) => id)).size).toBe(enemies.length)
       // 숫돌은 바닥에 놓이지 않고, 마지막 적이 떨어뜨린다.
       expect(items.map(({ kind }) => kind)).toEqual(Array(POTION_COUNT).fill('potion'))
       expect([...spots, ...items].every((cell) => isWalkable(map, cell))).toBe(true)
       expect(countCells(spots)).toBe(spots.length)
       expect(countCells(itemSpots)).toBe(itemSpots.length)
+    }
+  })
+
+  it.each(PREVIOUS)('앞 지역이 %s일 때: 적이 가장 많은 지역에도 모두 들어갈 자리가 있다', (previous) => {
+    for (const seed of SEEDS) {
+      expect(createArea(seed, 9, previous).enemies).toHaveLength(MAX_ENEMY_COUNT)
     }
   })
 
@@ -59,6 +71,22 @@ describe('enemyKinds', () => {
     expect(kindsIn(1)).toEqual(new Set(['grunt']))
     expect(kindsIn(2)).toEqual(new Set(['grunt', 'bat']))
     expect(kindsIn(3)).toEqual(new Set(['grunt', 'bat', 'ogre']))
-    expect([1, 2, 3, 9].every((n) => enemyKinds(n).length === ENEMY_COUNT)).toBe(true)
+  })
+
+  it('두 지역마다 하나씩 늘어나고, 정해진 수에서 멈춘다', () => {
+    const counts = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => enemyKinds(n).length)
+
+    expect(counts).toEqual([7, 7, 8, 8, 9, 9, 10, 10, 10])
+    expect([counts[0], counts.at(-1)]).toEqual([FIRST_ENEMY_COUNT, MAX_ENEMY_COUNT])
+  })
+})
+
+describe('enemyStats', () => {
+  it('체력은 지역마다, 공격력은 세 지역마다 오른다', () => {
+    const attacks = [1, 2, 3, 4, 6, 7].map((n) => enemyStats(n, 'grunt').attack)
+
+    expect(attacks).toEqual([1, 1, 1, 2, 2, 3])
+    expect([1, 2, 3].map((n) => enemyStats(n, 'grunt').hp)).toEqual([2, 4, 6])
+    expect(enemyStats(4, 'ogre').attack).toBe(attacks[3]! + 1)
   })
 })

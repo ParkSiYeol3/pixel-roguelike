@@ -9,8 +9,11 @@ export const PLAYER_ATTACK = 1
  * 적은 플레이어까지 걸어서 이 칸 수 안일 때만 쫓아온다.
  * 짝수여야 한다. 서로 한 칸씩 다가오므로, 짝수면 플레이어가 먼저 때리고 홀수면 적이 먼저 때리게 된다.
  */
-export const ENEMY_SIGHT = 8
-export const ENEMY_COUNT = 7
+export const ENEMY_SIGHT = 10
+
+/** 첫 지역에 나오는 적의 수. 두 지역마다 하나씩, 정해진 수까지 늘어난다. */
+export const FIRST_ENEMY_COUNT = 7
+export const MAX_ENEMY_COUNT = 10
 
 export const POTION_COUNT = 2
 export const POTION_HEAL = 4
@@ -22,7 +25,7 @@ export function enemyStats(
   areaNumber: number,
   kind: EnemyKind,
 ): { readonly hp: number; readonly attack: number } {
-  const attack = 1 + Math.floor((areaNumber - 1) / 4)
+  const attack = 1 + Math.floor((areaNumber - 1) / 3)
 
   switch (kind) {
     case 'grunt':
@@ -34,12 +37,17 @@ export function enemyStats(
   }
 }
 
-/** 지역에 나오는 적들. 하나씩 익힐 수 있게 박쥐는 2번째, 외눈 거인은 3번째 지역부터 나온다. */
+/**
+ * 지역에 나오는 적들. 하나씩 익힐 수 있게 박쥐는 2번째, 외눈 거인은 3번째 지역부터 나온다.
+ * 이 둘은 한 마리씩만 나온다. 움직임을 읽으면 기본 적보다 상대하기 쉬워서, 늘리면 오히려 쉬워진다.
+ */
 export function enemyKinds(areaNumber: number): readonly EnemyKind[] {
   const special: EnemyKind[] = []
   if (areaNumber >= 2) special.push('bat')
   if (areaNumber >= 3) special.push('ogre')
-  return [...special, ...Array<EnemyKind>(ENEMY_COUNT - special.length).fill('grunt')]
+
+  const count = Math.min(MAX_ENEMY_COUNT, FIRST_ENEMY_COUNT + Math.floor((areaNumber - 1) / 2))
+  return [...special, ...Array<EnemyKind>(count - special.length).fill('grunt')]
 }
 
 /** 지역의 적을 모두 잡으면 회복하는 체력. 크면 다친 채로 다음 지역에 가는 긴장이 사라진다. */
