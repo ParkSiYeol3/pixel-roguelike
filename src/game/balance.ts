@@ -42,8 +42,8 @@ export function enemyKinds(areaNumber: number): readonly EnemyKind[] {
   return [...special, ...Array<EnemyKind>(ENEMY_COUNT - special.length).fill('grunt')]
 }
 
-/** 지역의 적을 모두 잡으면 회복하는 체력 */
-export const CLEAR_HEAL = 4
+/** 지역의 적을 모두 잡으면 회복하는 체력. 크면 다친 채로 다음 지역에 가는 긴장이 사라진다. */
+export const CLEAR_HEAL = 1
 /** 지금까지 잡은 적이 이만큼이면 1차, 2차 전직을 할 수 있다. */
 export const FIRST_PROMOTION_KILLS = 7
 export const SECOND_PROMOTION_KILLS = 21
