@@ -1,0 +1,82 @@
+import type { Item, Theme } from '../game/area'
+
+export const TILE_SIZE = 16
+
+/** 그림 파일과 그 안의 번호. 왼쪽 위가 0번이고, 오른쪽으로 갈수록 1씩 커진다. */
+export type TileImage = { readonly sheet: 'dungeon' | 'town'; readonly frame: number }
+
+const dungeon = (frame: number): TileImage => ({ sheet: 'dungeon', frame })
+const town = (frame: number): TileImage => ({ sheet: 'town', frame })
+/** 같은 그림을 여러 번 넣으면 그만큼 자주 나온다. */
+const repeat = (tile: TileImage, count: number) => Array<TileImage>(count).fill(tile)
+
+type StoneWall = {
+  readonly kind: 'stone'
+  /** 아래 칸이 바닥일 때 보이는 앞면 */
+  readonly face: readonly TileImage[]
+  readonly faceTint: number
+  /** 윗면의 색과 테두리 색. 윗면은 페이지 배경색(style.css)과 같아야 이어져 보인다. */
+  readonly top: number
+  readonly edge: number
+}
+
+type TreeWall = {
+  readonly kind: 'trees'
+  readonly trees: readonly TileImage[]
+  readonly ground: number
+}
+
+type ThemeLook = {
+  readonly floors: readonly TileImage[]
+  /** 벽 바로 아래 바닥. 그늘진 그림을 쓴다. */
+  readonly shadedFloor?: TileImage
+  readonly wall: StoneWall | TreeWall
+  /** 규칙은 같고 생김새만 지역마다 다르다. */
+  readonly enemy: TileImage
+}
+
+/** 새 컨셉을 만들면 여기에 생김새를 추가한다. */
+export const THEME_LOOKS: Record<Theme, ThemeLook> = {
+  cellar: {
+    floors: [...repeat(dungeon(48), 12), dungeon(49)],
+    shadedFloor: dungeon(50),
+    wall: {
+      kind: 'stone',
+      face: [...repeat(dungeon(40), 8), dungeon(14), dungeon(28), dungeon(29)],
+      faceTint: 0xffffff,
+      top: 0x262b44,
+      edge: 0x8b9bb4,
+    },
+    enemy: dungeon(121),
+  },
+  forest: {
+    floors: [...repeat(town(0), 16), ...repeat(town(1), 6), town(2)],
+    wall: {
+      kind: 'trees',
+      trees: [town(4), town(5), town(5), town(16), town(28)],
+      ground: 0x3e8948,
+    },
+    enemy: dungeon(122),
+  },
+  cave: {
+    floors: [...repeat(dungeon(0), 40), dungeon(12), dungeon(24)],
+    wall: {
+      kind: 'stone',
+      face: [dungeon(40), dungeon(14)],
+      faceTint: 0xb08a9a,
+      top: 0x2b1b2e,
+      edge: 0x6b4a5e,
+    },
+    enemy: dungeon(108),
+  },
+}
+
+export const EXIT_TILE = dungeon(45)
+export const ITEM_TILES: Record<Item['kind'], TileImage> = {
+  potion: dungeon(115),
+  whetstone: dungeon(102),
+}
+/** 모서리만 있는 네모. 공격할 수 있는 적과 출구를 표시한다. */
+export const MARKER_TILE = dungeon(60)
+/** 빗금. 공격한 칸을 잠깐 보여 준다. */
+export const HIT_TILE = dungeon(62)

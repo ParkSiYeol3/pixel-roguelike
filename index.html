@@ -6,66 +6,61 @@
     <title>픽셀 로그라이크</title>
     <!-- 아이콘은 7단계에서 넣는다. 그 전까지 favicon.ico 404를 막는다. -->
     <link rel="icon" href="data:," />
-    <style>
-      html,
-      body,
-      #game {
-        height: 100%;
-        margin: 0;
-        overflow: hidden;
-        background: #111111;
-      }
-
-      #legend,
-      #status,
-      #seed,
-      #game-over {
-        position: fixed;
-        margin: 0;
-        padding: 4px 8px;
-        background: #111111;
-        color: #f0f0f0;
-        font: 14px/1.4 system-ui, sans-serif;
-      }
-
-      #legend {
-        top: 4px;
-        left: 50%;
-        white-space: nowrap;
-        translate: -50% 0;
-      }
-
-      #status {
-        left: 8px;
-        bottom: 4px;
-        font-size: 16px;
-      }
-
-      #seed {
-        right: 8px;
-        bottom: 4px;
-      }
-
-      #game-over {
-        top: 50%;
-        left: 50%;
-        padding: 16px 24px;
-        border: 2px solid #f0f0f0;
-        font-size: 18px;
-        text-align: center;
-        translate: -50% -50%;
-      }
-    </style>
+    <link rel="preload" href="/fonts/Galmuri11-Bold.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <div id="game"></div>
-    <p id="legend">
-      <span style="color: #f0c040">■</span> 출구 · <span style="color: #e58ac0">■</span> 물약(체력
-      회복) · <span style="color: #7fb8ea">▬</span> 숫돌(공격력 증가)
-    </p>
-    <p id="status"></p>
-    <a id="seed"></a>
-    <p id="game-over" hidden></p>
+
+    <header class="bar top">
+      <section class="panel area">
+        <span id="area-number" class="label"></span>
+        <h1 id="area-name"></h1>
+      </section>
+      <section class="panel enemies">
+        <span class="label">남은 적 <b id="enemy-count"></b></span>
+        <span id="enemy-pips" class="pips" aria-hidden="true"></span>
+        <span id="goal"></span>
+      </section>
+      <section class="panel record">
+        <span class="label">최고 기록</span>
+        <b id="best"></b>
+        <a id="seed" title="이 맵의 주소를 엽니다"></a>
+      </section>
+    </header>
+
+    <footer class="bar bottom">
+      <section class="panel hero">
+        <i id="portrait"></i>
+        <b id="job-title"></b>
+        <span id="hearts" class="hearts" aria-hidden="true"></span>
+        <span class="stat"><span class="label">체력</span> <b id="hp"></b></span>
+        <span class="stat"><span class="label">공격력</span> <b id="attack"></b></span>
+      </section>
+      <section class="panel growth">
+        <span id="growth-label" class="label"></span>
+        <span id="promotion-pips" class="pips gold" aria-hidden="true"></span>
+        <span id="growth"></span>
+      </section>
+      <section class="panel legend">
+        <span><i class="sprite" style="--column: 9; --row: 3"></i>문: 다음 지역</span>
+        <span><i class="sprite" style="--column: 7; --row: 9"></i>물약: 체력 +4</span>
+        <span><i class="sprite" style="--column: 6; --row: 8"></i>숫돌: 공격력 +1</span>
+      </section>
+    </footer>
+
+    <div id="job-picker" class="overlay" role="dialog" aria-labelledby="job-heading" hidden>
+      <h2 id="job-heading">전직할 무기를 고르세요</h2>
+      <p>한 번 고르면 이번 판에서는 바꿀 수 없습니다.</p>
+      <div id="job-cards"></div>
+    </div>
+
+    <div id="game-over" class="overlay" role="dialog" aria-labelledby="game-over-heading" hidden>
+      <h2 id="game-over-heading">쓰러졌습니다</h2>
+      <p id="result"></p>
+      <button id="restart" type="button">처음부터 다시 시작 <kbd class="key">R</kbd></button>
+    </div>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

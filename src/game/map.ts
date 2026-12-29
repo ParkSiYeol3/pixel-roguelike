@@ -2,7 +2,8 @@ export type Tile = 'wall' | 'floor'
 
 export type Position = { readonly x: number; readonly y: number }
 
-export type Direction = 'up' | 'down' | 'left' | 'right'
+export const DIRECTIONS = ['up', 'down', 'left', 'right'] as const
+export type Direction = (typeof DIRECTIONS)[number]
 
 export type GameMap = {
   readonly width: number
@@ -29,9 +30,7 @@ export function neighborAt({ x, y }: Position, direction: Direction): Position {
 
 /** 상하좌우 네 칸. 대각선은 넣지 않는다. */
 export function neighborsOf(position: Position): Position[] {
-  return (['up', 'down', 'left', 'right'] as const).map((direction) =>
-    neighborAt(position, direction),
-  )
+  return DIRECTIONS.map((direction) => neighborAt(position, direction))
 }
 
 export function isSamePosition(a: Position, b: Position): boolean {

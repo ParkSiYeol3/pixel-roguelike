@@ -2,7 +2,9 @@ import Phaser from 'phaser'
 import { MAP_HEIGHT, MAP_WIDTH } from './game/map'
 import { newGame, type GameState } from './game/state'
 import { parseSeed } from './input/parseSeed'
-import { DungeonScene, TILE_SIZE } from './scenes/DungeonScene'
+import { DungeonScene } from './scenes/DungeonScene'
+import { TILE_SIZE } from './scenes/tiles'
+import { setupJobPicker } from './ui/jobPicker'
 
 const seedLink = document.querySelector<HTMLAnchorElement>('#seed')!
 
@@ -18,18 +20,23 @@ function startNewGame(): GameState {
   return newGame(seed)
 }
 
+const scene = new DungeonScene(startNewGame)
+setupJobPicker((job) => scene.pickJob(job))
+document.querySelector('#restart')!.addEventListener('click', () => scene.restartIfOver())
+
 const game = new Phaser.Game({
   parent: 'game',
   width: MAP_WIDTH * TILE_SIZE,
   height: MAP_HEIGHT * TILE_SIZE,
-  backgroundColor: '#111111',
+  // 배경은 페이지의 색이 비치게 한다.
+  transparent: true,
   pixelArt: true,
   scale: {
     // 창에 들어가는 가장 큰 정수 배율로 키운다. 1.5배 같은 배율은 픽셀 크기가 고르지 않다.
     zoom: Phaser.Scale.MAX_ZOOM,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: new DungeonScene(startNewGame),
+  scene,
 })
 
 window.addEventListener('resize', () => game.scale.setMaxZoom())

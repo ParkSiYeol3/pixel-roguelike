@@ -12,7 +12,15 @@ import {
 import { JOBS, type Job } from './job'
 import { parseLevel } from './level'
 import type { Direction } from './map'
-import { canPromote, isGameOver, newGame, step, type GameState, type Player } from './state'
+import {
+  canPromote,
+  isGameOver,
+  newGame,
+  step,
+  targetsToward,
+  type GameState,
+  type Player,
+} from './state'
 
 const ENEMY_HP = enemyStats(1).hp
 
@@ -319,6 +327,7 @@ describe('step: 직업', () => {
     ])
 
     const wall = as('lancer', ['@#e'])
+    expect(targetsToward(wall, 'right')).toEqual([])
     expect(step(wall, move('right'))).toBe(wall)
     expect(step(as('lancer', ['@..e']), move('right')).player).toMatchObject({ x: 1, y: 0 })
   })

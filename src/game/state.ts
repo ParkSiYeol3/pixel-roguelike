@@ -72,6 +72,13 @@ export function step(state: GameState, action: Action): GameState {
     : moveOrAttack(state, action.direction)
 }
 
+/** 그 방향키를 누르면 공격하게 되는 적들. 빈 배열이면 공격하지 않는다. 화면에 표시할 때도 쓴다. */
+export function targetsToward(state: GameState, direction: Direction): readonly Actor[] {
+  const { map, player, enemies } = state
+  if (!isWalkable(map, neighborAt(player, direction))) return []
+  return attackTargets(player.job, player, direction, enemies)
+}
+
 /**
  * 공격할 적이 있으면 공격하고, 없으면 움직여서 아이템을 쓴다. 그다음 적이 행동한다.
  * 출구를 밟으면 적의 차례 없이 바로 다음 지역으로 간다.
@@ -81,7 +88,7 @@ function moveOrAttack(state: GameState, direction: Direction): GameState {
   const front = neighborAt(player, direction)
   if (!isWalkable(map, front)) return state
 
-  const targets = attackTargets(player.job, player, direction, enemies)
+  const targets = targetsToward(state, direction)
   if (targets.length > 0) {
     const hit = enemies.map((enemy) =>
       targets.includes(enemy) ? hurt(enemy, player.attack) : enemy,
