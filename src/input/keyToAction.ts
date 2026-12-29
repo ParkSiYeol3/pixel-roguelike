@@ -29,6 +29,15 @@ export function isRestartKey(event: KeyInput): boolean {
   return isSinglePress(event) && event.code === 'KeyR'
 }
 
+export function isMuteKey(event: KeyInput): boolean {
+  return isSinglePress(event) && event.code === 'KeyM'
+}
+
+/** 카드를 닫는 키. 방향키는 문으로 들어오면서 잘못 누르기 쉬워서 넣지 않는다. */
+export function isConfirmKey(event: KeyInput): boolean {
+  return isSinglePress(event) && (event.code === 'Enter' || event.code === 'Space')
+}
+
 /** 게임에서 쓰지 않는 키면 null을 돌려준다. */
 export function keyToAction(event: KeyInput): Action | null {
   if (!isSinglePress(event)) return null

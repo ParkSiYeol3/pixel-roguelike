@@ -169,6 +169,16 @@ b {
   color: var(--muted);
 }
 
+#mute {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  background: none;
+  color: var(--muted);
+}
+
+#mute:hover,
 #seed:hover {
   color: var(--text);
 }
@@ -244,6 +254,65 @@ b {
   text-align: center;
 }
 
+/* 카드는 하나씩 아래에서 올라온다. */
+.overlay {
+  animation: appear 150ms ease-out;
+}
+
+.overlay .card {
+  animation: rise 250ms ease-out backwards;
+}
+
+.overlay .card:nth-child(2) {
+  animation-delay: 60ms;
+}
+
+.overlay .card:nth-child(3) {
+  animation-delay: 120ms;
+}
+
+/* 쓰러지는 모습을 볼 수 있게 조금 늦게 덮는다. */
+#game-over {
+  animation: appear 300ms 400ms ease-out backwards;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 24px;
+  }
+}
+
+#danger,
+#flash {
+  position: fixed;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 체력이 얼마 남지 않았을 때 화면 가장자리가 붉어진다. */
+#danger {
+  box-shadow: inset 0 0 80px 16px var(--red);
+}
+
+body[data-danger] #danger {
+  opacity: 0.6;
+  animation: danger 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes danger {
+  from {
+    opacity: 0.3;
+  }
+}
+
 .overlay h2 {
   font: var(--pixel-large);
 }
@@ -275,92 +344,101 @@ a:focus-visible {
   text-align: center;
 }
 
-#job-cards {
+#job-cards,
+#encounter-card {
   display: flex;
   gap: 16px;
   margin-top: 24px;
 }
 
-.job-card {
+.card {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
   width: 232px;
   padding: 0 0 20px;
-  border: 4px solid var(--job);
+  border: 4px solid var(--look);
   background: var(--ink);
   transition: translate 120ms ease-out;
 }
 
-.job-card:hover,
-.job-card:focus-visible {
+.card:hover,
+.card:focus-visible {
   translate: 0 -8px;
 }
 
-/* 직업마다 문장(가문의 깃발) 색을 하나씩 준다. */
-.job-card[data-job='knight'] {
-  --job: var(--blue);
+/* 직업과 적마다 문장(가문의 깃발) 색을 하나씩 준다. */
+.card[data-look='knight'] {
+  --look: var(--blue);
 }
 
-.job-card[data-job='lancer'] {
-  --job: #3e8948;
+.card[data-look='lancer'] {
+  --look: #3e8948;
 }
 
-.job-card[data-job='warrior'] {
-  --job: var(--red);
+.card[data-look='warrior'] {
+  --look: var(--red);
 }
 
-.job-banner {
+.card[data-look='bat'] {
+  --look: #68386c;
+}
+
+.card[data-look='ogre'] {
+  --look: #be4a2f;
+}
+
+.card-banner {
   display: flex;
   justify-content: center;
   /* 테두리와 2px 겹쳐서 그 사이로 배경이 비치지 않게 한다. */
   width: calc(100% + 4px);
   margin: -2px -2px 8px;
   padding: 18px 0 24px;
-  background: var(--job);
+  background: var(--look);
   /* 깃발 끝처럼 가운데가 파인 모양 */
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 16px), 0 100%);
 }
 
-.job-banner .sprite {
+.card-banner .sprite {
   --scale: 5;
 }
 
-.job-banner .sprite + .sprite {
+.card-banner .sprite + .sprite {
   margin-left: -32px;
 }
 
-.job-name {
+.card-title {
   font: var(--pixel-large);
 }
 
-.job-weapon {
+.card-subtitle {
   color: var(--gold);
   font-weight: 600;
 }
 
-.job-range {
+.card-diagram {
   display: grid;
-  grid-template-columns: repeat(4, 16px);
+  grid-template-columns: repeat(var(--columns), 16px);
   gap: 2px;
   margin: 4px 0;
 }
 
-.job-range span {
+.card-diagram span {
   height: 16px;
   background: var(--panel);
 }
 
-.job-range .me {
+.card-diagram .me {
   background: var(--text);
 }
 
-.job-range .hit {
-  background: var(--job);
+.card-diagram .hit {
+  background: var(--look);
 }
 
-.job-rule {
+.card-text {
   flex: 1;
   padding: 0 16px;
   color: #c0cbdc;
@@ -380,7 +458,13 @@ a:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .job-card {
+  .card {
     transition: none;
+  }
+
+  .overlay,
+  .overlay .card,
+  body[data-danger] #danger {
+    animation: none;
   }
 }

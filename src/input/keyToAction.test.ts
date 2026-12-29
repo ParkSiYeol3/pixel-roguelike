@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isRestartKey, keyToAction } from './keyToAction'
+import { isConfirmKey, isMuteKey, isRestartKey, keyToAction } from './keyToAction'
 
 const keyInput = (code: string, options = {}) => ({
   code,
@@ -47,5 +47,18 @@ describe('isRestartKey', () => {
     expect(isRestartKey(keyInput('KeyR'))).toBe(true)
     expect(isRestartKey(keyInput('KeyW'))).toBe(false)
     expect(isRestartKey(keyInput('KeyR', { metaKey: true }))).toBe(false)
+  })
+})
+
+describe('isConfirmKey, isMuteKey', () => {
+  it('Enter와 Space로 카드를 닫고, 방향키로는 닫지 않는다', () => {
+    expect(['Enter', 'Space'].every((code) => isConfirmKey(keyInput(code)))).toBe(true)
+    expect(['ArrowRight', 'KeyD', 'Digit1'].some((code) => isConfirmKey(keyInput(code)))).toBe(false)
+    expect(isConfirmKey(keyInput('Enter', { repeat: true }))).toBe(false)
+  })
+
+  it('M 키로 소리를 끄고, 창 최소화 단축키(Cmd+M)는 무시한다', () => {
+    expect(isMuteKey(keyInput('KeyM'))).toBe(true)
+    expect(isMuteKey(keyInput('KeyM', { metaKey: true }))).toBe(false)
   })
 })

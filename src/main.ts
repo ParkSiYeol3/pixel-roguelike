@@ -23,6 +23,11 @@ function startNewGame(): GameState {
 const scene = new DungeonScene(startNewGame)
 setupJobPicker((job) => scene.pickJob(job))
 document.querySelector('#restart')!.addEventListener('click', () => scene.restartIfOver())
+document.querySelector<HTMLElement>('#mute')!.addEventListener('click', (event) => {
+  scene.toggleMute()
+  // 버튼에 포커스가 남아 있으면, 카드를 닫으려고 누른 Enter가 버튼을 또 누른다.
+  if (event.currentTarget instanceof HTMLElement) event.currentTarget.blur()
+})
 
 const game = new Phaser.Game({
   parent: 'game',

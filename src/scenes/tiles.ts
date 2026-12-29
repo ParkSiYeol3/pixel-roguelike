@@ -1,4 +1,5 @@
 import type { Item, Theme } from '../game/area'
+import type { EnemyKind } from '../game/enemy'
 
 export const TILE_SIZE = 16
 
@@ -31,8 +32,8 @@ type ThemeLook = {
   /** 벽 바로 아래 바닥. 그늘진 그림을 쓴다. */
   readonly shadedFloor?: TileImage
   readonly wall: StoneWall | TreeWall
-  /** 규칙은 같고 생김새만 지역마다 다르다. */
-  readonly enemy: TileImage
+  /** 기본 적은 규칙이 같고 생김새만 지역마다 다르다. */
+  readonly grunt: TileImage
 }
 
 /** 새 컨셉을 만들면 여기에 생김새를 추가한다. */
@@ -47,7 +48,7 @@ export const THEME_LOOKS: Record<Theme, ThemeLook> = {
       top: 0x262b44,
       edge: 0x8b9bb4,
     },
-    enemy: dungeon(121),
+    grunt: dungeon(121),
   },
   forest: {
     floors: [...repeat(town(0), 16), ...repeat(town(1), 6), town(2)],
@@ -56,7 +57,7 @@ export const THEME_LOOKS: Record<Theme, ThemeLook> = {
       trees: [town(4), town(5), town(5), town(16), town(28)],
       ground: 0x3e8948,
     },
-    enemy: dungeon(122),
+    grunt: dungeon(122),
   },
   cave: {
     floors: [...repeat(dungeon(0), 40), dungeon(12), dungeon(24)],
@@ -67,8 +68,16 @@ export const THEME_LOOKS: Record<Theme, ThemeLook> = {
       top: 0x2b1b2e,
       edge: 0x6b4a5e,
     },
-    enemy: dungeon(108),
+    grunt: dungeon(108),
   },
+}
+
+const BAT_TILE = dungeon(120)
+const OGRE_TILE = dungeon(109)
+
+export function enemyTile(kind: EnemyKind, theme: Theme): TileImage {
+  if (kind === 'bat') return BAT_TILE
+  return kind === 'ogre' ? OGRE_TILE : THEME_LOOKS[theme].grunt
 }
 
 export const EXIT_TILE = dungeon(45)

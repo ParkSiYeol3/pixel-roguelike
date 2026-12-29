@@ -11,6 +11,8 @@
   </head>
   <body>
     <div id="game"></div>
+    <div id="danger" aria-hidden="true"></div>
+    <div id="flash" aria-hidden="true"></div>
 
     <header class="bar top">
       <section class="panel area">
@@ -26,6 +28,7 @@
         <span class="label">최고 기록</span>
         <b id="best"></b>
         <a id="seed" title="이 맵의 주소를 엽니다"></a>
+        <button id="mute" type="button"><span id="mute-label"></span> <kbd class="key">M</kbd></button>
       </section>
     </header>
 
@@ -53,6 +56,11 @@
       <h2 id="job-heading">전직할 무기를 고르세요</h2>
       <p>한 번 고르면 이번 판에서는 바꿀 수 없습니다.</p>
       <div id="job-cards"></div>
+    </div>
+
+    <div id="encounter" class="overlay" role="dialog" aria-labelledby="encounter-heading" hidden>
+      <h2 id="encounter-heading">새로운 적</h2>
+      <div id="encounter-card"></div>
     </div>
 
     <div id="game-over" class="overlay" role="dialog" aria-labelledby="game-over-heading" hidden>

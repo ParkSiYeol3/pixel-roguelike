@@ -1,0 +1,61 @@
+import type Phaser from 'phaser'
+import type { GameEvent } from '../game/events'
+import type { Job } from '../game/job'
+
+type Sound = { readonly file: string; readonly volume: number }
+
+/** public/sounds에 있는 파일과 크기. 자주 나는 소리일수록 작게 한다. */
+const SOUNDS = {
+  step: { file: 'sfx_movement_footsteps5', volume: 0.15 },
+  punch: { file: 'sfx_wpn_punch3', volume: 0.5 },
+  sword: { file: 'sfx_wpn_sword1', volume: 0.25 },
+  spear: { file: 'sfx_wpn_sword2', volume: 0.25 },
+  axe: { file: 'sfx_wpn_sword3', volume: 0.4 },
+  enemyHurt: { file: 'sfx_damage_hit1', volume: 0.35 },
+  enemyDeath: { file: 'sfx_exp_shortest_soft1', volume: 0.5 },
+  playerHurt: { file: 'sfx_sounds_damage3', volume: 0.5 },
+  block: { file: 'sfx_sounds_impact7', volume: 0.35 },
+  potion: { file: 'sfx_sounds_powerup15', volume: 0.3 },
+  whetstone: { file: 'sfx_sounds_powerup5', volume: 0.3 },
+  clear: { file: 'sfx_sounds_fanfare1', volume: 0.4 },
+  door: { file: 'sfx_movement_dooropen2', volume: 0.35 },
+  promote: { file: 'sfx_sounds_powerup2', volume: 0.3 },
+  gameOver: { file: 'sfx_sounds_negative2', volume: 0.4 },
+  card: { file: 'sfx_sounds_interaction25', volume: 0.35 },
+  confirm: { file: 'sfx_menu_select1', volume: 0.25 },
+} satisfies Record<string, Sound>
+
+export type SoundName = keyof typeof SOUNDS
+
+export function loadSounds(scene: Phaser.Scene) {
+  for (const [name, { file }] of Object.entries(SOUNDS)) {
+    scene.load.audio(name, `/sounds/${file}.wav`)
+  }
+}
+
+export function playSound(scene: Phaser.Scene, name: SoundName, delayMs = 0) {
+  scene.sound.play(name, {
+    volume: SOUNDS[name].volume,
+    delay: delayMs / 1000,
+    // 같은 소리가 되풀이돼도 덜 지루하게 음높이를 조금씩 바꾼다. 단위는 100이 반음이다.
+    detune: Math.random() * 200 - 100,
+  })
+}
+
+/** 일어난 일에 맞는 소리. 소리가 없는 일이면 null이다. */
+export function soundOf(event: GameEvent, job: Job | null): SoundName | null {
+  switch (event.type) {
+    case 'playerAttack':
+      return job === 'knight' ? 'sword' : job === 'lancer' ? 'spear' : job === 'warrior' ? 'axe' : 'punch'
+    case 'enemyAttack':
+      return event.damage > 0 ? 'playerHurt' : 'block'
+    case 'takeItem':
+      return event.kind
+    case 'enterArea':
+      return 'door'
+    case 'heal':
+      return null
+    default:
+      return event.type
+  }
+}
