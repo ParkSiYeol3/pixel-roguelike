@@ -12,7 +12,7 @@ export const EFFECT_COLORS = {
 }
 
 /** 화면 흔들림이나 번쩍임이 불편한 사람을 위한 시스템 설정을 따른다. */
-const isCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+export const isCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 const toCssColor = (color: number) => `#${color.toString(16).padStart(6, '0')}`
 

@@ -81,6 +81,12 @@ export function enemyTile(kind: EnemyKind, theme: Theme): TileImage {
 }
 
 export const EXIT_TILE = dungeon(45)
+/** 횃불을 거는 벽. 무늬가 없어서 불꽃이 잘 보인다. */
+export const TORCH_WALL_TILE = dungeon(40)
+/** 빛나는 물이 흘러나오는 벽 */
+export const SLIME_TILE = dungeon(20)
+/** 그림자의 색. 그림의 테두리와 같은 색이다. */
+export const SHADOW_COLOR = 0x181425
 export const ITEM_TILES: Record<Item['kind'], TileImage> = {
   potion: dungeon(115),
   whetstone: dungeon(102),

@@ -20,9 +20,12 @@ import { BEGINNER, JOB_INFO } from '../ui/jobInfo'
 import { drawJobPicker } from '../ui/jobPicker'
 import { drawMinimap } from '../ui/minimap'
 import { drawResult } from '../ui/result'
-import { EFFECT_COLORS, Effects } from './effects'
+import { Ambience } from './ambience'
+import { EFFECT_COLORS, Effects, isCalm } from './effects'
 import { WORLD_HEIGHT, WORLD_WIDTH } from './fitView'
+import { findLamps } from './light'
 import { paintMap } from './paintMap'
+import { Particles } from './particles'
 import { loadSounds, playSound, soundOf } from './sounds'
 import {
   enemyTile,
@@ -48,7 +51,9 @@ export class DungeonScene extends Phaser.Scene {
   /** 턴마다 바뀌는 것(출구, 아이템, 적, 플레이어) */
   private thingLayer!: Container
   private effectLayer!: Container
+  private particles!: Particles
   private effects!: Effects
+  private ambience!: Ambience
   private playerSprite!: Container
   private readonly enemySprites = new Map<number, Container>()
   /**
@@ -70,10 +75,15 @@ export class DungeonScene extends Phaser.Scene {
   /** 처음 열 때와 다시 시작할 때(scene.restart) 불린다. */
   create() {
     this.paintedMap = null
+    // 먼저 만든 것이 아래에 깔린다.
     this.mapLayer = this.add.container()
+    const flames = this.add.graphics()
+    const glowLayer = this.add.container()
     this.thingLayer = this.add.container()
+    this.particles = new Particles(this.add.graphics())
     this.effectLayer = this.add.container()
     this.effects = new Effects(this, this.effectLayer)
+    this.ambience = new Ambience(glowLayer, flames, this.particles, isCalm())
     // 맵이 화면에 다 들어가면 움직이지 않는다. 다 들어가지 않으면 맵 밖이 보이지 않는 데까지만 따라간다.
     this.cameras.main
       .setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT)
@@ -85,6 +95,12 @@ export class DungeonScene extends Phaser.Scene {
     loadSounds(this)
 
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => this.handleKey(event))
+  }
+
+  /** 매 프레임 불린다. 상태와 상관없이 계속 움직이는 것만 다룬다. */
+  update(now: number, delta: number) {
+    this.ambience.update(now, delta)
+    this.particles.update(delta)
   }
 
   restartIfOver() {
@@ -157,8 +173,11 @@ export class DungeonScene extends Phaser.Scene {
 
     // 맵은 칸이 많고 지역이 바뀔 때만 달라지므로 따로 그린다.
     if (this.paintedMap !== map) {
-      paintMap(this.mapLayer, map, theme)
+      const lamps = findLamps(map, theme)
+      paintMap(this.mapLayer, map, theme, lamps)
       this.effectLayer.removeAll(true)
+      this.particles.clear()
+      this.ambience.setArea(theme, lamps, map)
       this.paintedMap = map
     }
 
