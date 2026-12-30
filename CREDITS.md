@@ -12,4 +12,5 @@
 - 두 타일 그림은 각 팩의 `Tilemap/tilemap_packed.png`를 고치지 않고 이름만 바꿔 넣었다.
 - `public/icon.png`와 `public/apple-touch-icon.png`는 Tiny Dungeon의 기사 그림을 잘라 키운 것이다. 뒤의 것에는 파란 배경을 넣었다.
 - 글꼴은 npm `galmuri` 패키지의 파일을 고치지 않고 넣었다. 라이선스 전문은 `public/fonts/Galmuri-LICENSE.txt`에 있다.
-- 효과음은 512개 중 29개를 고치지 않고 이름도 그대로 넣었다.
+- `public/tiles/blessings.png`는 다른 곳에서 가져오지 않았다. `tools/draw-blessings.mjs`에 글자로 적은 16×16 그림 16개를 그 스크립트가 PNG로 바꾼 것이다.
+- 효과음은 512개 중 38개를 고치지 않고 이름도 그대로 넣었다.
