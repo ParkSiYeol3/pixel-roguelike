@@ -1,8 +1,9 @@
 import Phaser from 'phaser'
-import { enemyStats } from '../game/balance'
+import { EXPLOSION_RANGE } from '../game/balance'
+import { tierOf, type Tier } from '../game/blessing'
 import type { Aim } from '../game/boss'
 import type { Enemy } from '../game/enemy'
-import { isDoubled, type Job } from '../game/job'
+import { isDoubled, isFocused, powerOf, type Job } from '../game/job'
 import {
   DIRECTIONS,
   distanceBetween,
@@ -13,11 +14,13 @@ import {
   type Position,
 } from '../game/map'
 import {
+  blessingChoices,
   choicesOf,
   isExitLocked,
   isGameOver,
   step,
   targetsToward,
+  whetstoneAttackOf,
   type Action,
   type GameState,
   type Player,
@@ -27,6 +30,7 @@ import { loadBestArea, updateBestArea } from '../storage/bestArea'
 import { loadFlag, saveFlag } from '../storage/flags'
 import { closeEncounter, isEncounterOpen, showNewEnemy } from '../ui/encounter'
 import { drawHud, drawMute } from '../ui/hud'
+import { BLESSING_INFO } from '../ui/blessingInfo'
 import { BEGINNER, JOB_INFO } from '../ui/jobInfo'
 import { drawMinimap } from '../ui/minimap'
 import { drawPicker } from '../ui/picker'
@@ -40,7 +44,7 @@ import { addGlow } from './glow'
 import { findLamps, keepLamps, type Lamp } from './light'
 import { paintMap } from './paintMap'
 import { Particles } from './particles'
-import { loadSounds, playSound, soundOf } from './sounds'
+import { loadSounds, playSound, soundOf, type SoundName } from './sounds'
 import { strikeOf } from './strikes'
 import {
   enemyTile,
@@ -60,6 +64,15 @@ const LUNGE_MS = 60
 const BOSS_SCALE = 2
 const AIM_COLOR = 0xff0044
 const AIM_EDGE_COLOR = 0xffc2cf
+/** 이어서 터지는 폭발 사이의 간격 */
+const BLAST_MS = 80
+const ICE_COLOR = 0x8be9fd
+
+const TIER_COLORS: Record<Tier, number> = {
+  common: 0xc0cbdc,
+  rare: EFFECT_COLORS.gold,
+  legendary: EFFECT_COLORS.purple,
+}
 
 type Container = Phaser.GameObjects.Container
 
@@ -183,6 +196,7 @@ export class DungeonScene extends Phaser.Scene {
     this.showState(next)
     this.showMovement(before)
     this.showEvents()
+    this.announceLegendary(before)
     if (next.areaNumber !== before.areaNumber) this.startArea()
   }
 
@@ -193,6 +207,15 @@ export class DungeonScene extends Phaser.Scene {
     if (!isSamePosition(neighborAt(player, action.direction), exit)) return
     this.effects.text(exit, '잠김', EFFECT_COLORS.red)
     playSound(this, 'locked')
+  }
+
+  /** 새로 나온 축복이 전설이면 소리와 빛으로 알린다. */
+  private announceLegendary(before: GameState) {
+    const offer = blessingChoices(this.state)
+    const isNew = offer.join() !== blessingChoices(before).join()
+    if (!isNew || !offer[0] || tierOf(offer[0]) !== 'legendary') return
+    this.effects.flash(EFFECT_COLORS.purple)
+    playSound(this, 'legendary', 200)
   }
 
   /** 처음 만나는 적이 있으면 먼저 소개하고, 카드를 모두 닫으면 주인공이 어디 있는지 알려 준다. */
@@ -312,36 +335,75 @@ export class DungeonScene extends Phaser.Scene {
     const colors = EFFECT_COLORS
     const strike = strikeOf(player.job)
     const boss = enemies.find(({ kind }) => kind === 'boss')
-    const isStrongHit = (damage: number) => damage > player.attack
+    const isStrongHit = (damage: number) => damage > powerOf(player)
+    // 여럿을 한꺼번에 때려도 같은 소리는 한 번만 낸다. 겹치면 그만큼 커진다.
+    const played = new Set<SoundName>()
+    let blasts = 0
+    // 번개나 폭발에 맞은 적까지 무기가 닿은 것처럼 보이지 않게, 직접 때린 것은 그 앞까지만 본다.
+    const afterStrike = events.findIndex(({ type }) => type === 'storm' || type === 'explode')
+    const directHits = events
+      .slice(0, afterStrike < 0 ? undefined : afterStrike)
+      .filter((event) => event.type === 'enemyHurt')
+    // 한 턴에 여러 번 맞거나 회복하면 숫자가 겹치므로, 더해서 한 번만 띄운다.
+    const damages = new Map<number, number>()
+    let healed = 0
+    for (const event of events) {
+      if (event.type === 'enemyHurt') {
+        damages.set(event.id, (damages.get(event.id) ?? 0) + event.damage)
+      }
+      if (event.type === 'heal') healed += event.amount
+    }
 
     for (const event of events) {
       // 적의 공격은 플레이어의 행동이 보인 다음에 나오게 조금 늦춘다.
       const delay = event.type === 'enemyAttack' ? SLIDE_MS : 0
       const sound = soundOf(event, player.job)
-      if (sound) playSound(this, sound, delay)
+      if (sound && !played.has(sound)) {
+        played.add(sound)
+        playSound(this, sound, delay)
+      }
 
       switch (event.type) {
         case 'playerAttack': {
           this.lunge(this.player, player, neighborAt(player, event.direction))
-          const hits = events.filter((other) => other.type === 'enemyHurt')
           this.effects.strike(strike, player, event.direction, {
-            length: Math.max(1, ...hits.map((hit) => distanceBetween(hit, player))),
-            isStrong: hits.some((hit) => isStrongHit(hit.damage)),
+            length: Math.max(1, ...directHits.map((hit) => distanceBetween(hit, player))),
+            isStrong: directHits.some((hit) => isStrongHit(hit.damage)),
           })
           break
         }
         case 'enemyHurt': {
-          const isStrong = isStrongHit(event.damage)
+          const isStrong = directHits.includes(event) && isStrongHit(event.damage)
           this.effects.hit(event, strike.color, isStrong)
-          this.effects.text(event, String(event.damage), isStrong ? colors.gold : colors.white, {
-            isBig: isStrong,
-          })
+          const damage = damages.get(event.id)
+          if (damage) {
+            this.effects.text(event, String(damage), isStrong ? colors.gold : colors.white, {
+              isBig: isStrong,
+            })
+            damages.delete(event.id)
+          }
           if (isStrong) this.effects.shake(0.005)
           const figure = this.enemyFigures.get(event.id)
           figure?.push(this.time.now, player, event)
           this.flashWhite(figure)
           break
         }
+        case 'freeze':
+          this.effects.burst(event, [ICE_COLOR, colors.white, colors.blue], 14, 60)
+          this.effects.ring(event, ICE_COLOR, 18)
+          break
+        case 'reap':
+          this.effects.ring(event, colors.purple, 24)
+          this.effects.burst(event, [colors.purple, 0x68386c, colors.white], 16, 90)
+          break
+        case 'storm':
+          this.effects.lightning(event, colors.gold)
+          this.effects.burst(event, [colors.gold, colors.white], 12, 90)
+          break
+        case 'explode':
+          this.effects.blast(event, EXPLOSION_RANGE, blasts * BLAST_MS)
+          blasts += 1
+          break
         case 'extraTurn':
           this.effects.text({ x: player.x, y: player.y - 0.8 }, '한 번 더', colors.gold)
           this.effects.ring(player, colors.gold, 26)
@@ -390,7 +452,8 @@ export class DungeonScene extends Phaser.Scene {
           break
         }
         case 'heal':
-          this.effects.text(player, `+${event.amount}`, colors.green, { delay: 150 })
+          if (healed > 0) this.effects.text(player, `+${healed}`, colors.green, { delay: 150 })
+          healed = 0
           this.effects.rise(player, [colors.green, 0xa7f070, colors.white], 8 + event.amount * 3)
           this.effects.pillar(player, colors.green, 8 + event.amount * 3)
           break
@@ -414,9 +477,42 @@ export class DungeonScene extends Phaser.Scene {
             delay: 200,
           })
           break
+        case 'endure':
+          this.effects.flash(colors.gold)
+          this.effects.pillar(player, 0xf77622, 26)
+          this.effects.rise(player, [colors.gold, 0xf77622, colors.red], 36)
+          this.effects.text({ x: player.x, y: player.y - 0.8 }, '되살아남', colors.gold, {
+            delay: 200,
+          })
+          break
+        case 'levelUp':
+          this.effects.ring(player, colors.gold, 40)
+          this.effects.rise(player, [colors.gold, colors.white], 18)
+          this.effects.text({ x: player.x, y: player.y - 1.6 }, `레벨 ${event.level}`, colors.gold)
+          break
+        case 'takeBlessing': {
+          const tier = tierOf(event.blessing)
+          const color = TIER_COLORS[tier]
+          this.effects.pillar(player, color, 22)
+          this.effects.ring(player, color, 50)
+          this.effects.burst(player, [color, colors.white], 30, 110)
+          if (tier !== 'common') this.effects.rays(player, color)
+          if (tier === 'legendary') {
+            this.effects.flash(colors.white)
+            this.effects.ring(player, colors.gold, 90, 120)
+            this.effects.rise(player, [colors.purple, colors.blue, colors.gold, colors.red], 40)
+          }
+          this.effects.text(
+            { x: player.x, y: player.y - 0.8 },
+            BLESSING_INFO[event.blessing].name,
+            color,
+          )
+          break
+        }
         case 'takeItem':
           if (event.kind === 'whetstone') {
-            this.effects.text(player, '공격력 +1', colors.gold)
+            const gained = powerOf({ ...player, attack: whetstoneAttackOf(player) })
+            this.effects.text(player, `공격력 +${gained}`, colors.gold)
             this.effects.burst(player, [colors.gold, colors.white, 0xfeae34], 26, 90)
             this.effects.pillar(player, colors.gold, 18)
             this.effects.ring(player, colors.gold, 30)
@@ -515,7 +611,7 @@ export class DungeonScene extends Phaser.Scene {
       const weapon = this.tile({ sheet: 'dungeon', frame: JOB_INFO[player.job].weaponTile })
       weapon.setX(this.facesLeft ? -9 : 9).setFlipX(this.facesLeft)
       // 다음 공격이 2배면 무기가 금색으로 빛난다.
-      if (isDoubled(player)) {
+      if (isDoubled(player) || isFocused(player)) {
         weapon.setTint(EFFECT_COLORS.gold)
         figure.body.add(addGlow(this, weapon.x + 8, 8, EFFECT_COLORS.gold, 14, 0.8))
       }
@@ -529,7 +625,7 @@ export class DungeonScene extends Phaser.Scene {
   }
 
   private addEnemy(enemy: Enemy, isReachable: boolean): Figure {
-    const { id, kind, hp, isResting } = enemy
+    const { id, kind, hp, maxHp, isResting } = enemy
     const scale = kind === 'boss' ? BOSS_SCALE : 1
     const figure = this.addFigure(enemy, enemyTile(kind, this.state.theme), id * 2, scale)
     // 바닥에 표시한 것처럼 보이게 몸보다 먼저 그린다.
@@ -540,11 +636,16 @@ export class DungeonScene extends Phaser.Scene {
     // 보스의 체력은 화면 위쪽 막대에 크게 나온다.
     if (kind !== 'boss') {
       // 1이라도 남아 있으면 보이게 올림한다.
-      const barWidth = Math.ceil((12 * hp) / enemyStats(this.state.areaNumber, kind).hp)
+      const barWidth = Math.ceil((12 * hp) / maxHp)
       bar.fillStyle(SHADOW_COLOR).fillRect(1, 0, 14, 4)
       bar.fillStyle(EFFECT_COLORS.red).fillRect(2, 1, barWidth, 2)
     }
     if (isResting) drawRestMark(bar)
+    // 기본 적과 박쥐는 얼었을 때만 쉰다.
+    if (isResting && kind !== 'ogre' && kind !== 'boss') {
+      const image = figure.body.first as Phaser.GameObjects.Image
+      image.setTint(ICE_COLOR)
+    }
     figure.sprite.add(bar)
     return figure
   }

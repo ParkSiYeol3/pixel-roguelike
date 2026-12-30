@@ -100,11 +100,19 @@ describe('enemyKinds', () => {
 })
 
 describe('enemyStats', () => {
-  it('체력은 지역마다, 공격력은 세 지역마다 오른다', () => {
-    const attacks = [1, 2, 3, 4, 6, 7].map((n) => enemyStats(n, 'grunt').attack)
+  it('공격력은 세 지역마다 오르다가, 7번째 지역부터는 더 자주 오른다', () => {
+    const attacks = [1, 2, 3, 4, 6, 7, 9, 10].map((n) => enemyStats(n, 'grunt').attack)
 
-    expect(attacks).toEqual([1, 1, 1, 2, 2, 3])
-    expect([1, 2, 3].map((n) => enemyStats(n, 'grunt').hp)).toEqual([2, 4, 6])
+    expect(attacks).toEqual([1, 1, 1, 2, 2, 4, 5, 6])
     expect(enemyStats(4, 'ogre').attack).toBe(attacks[3]! + 1)
+  })
+
+  it('체력은 지역마다 오르고, 오르는 폭이 점점 커진다', () => {
+    const hps = Array.from({ length: 20 }, (_, i) => enemyStats(i + 1, 'grunt').hp)
+    const gains = hps.slice(1).map((hp, i) => hp - hps[i]!)
+
+    expect(hps.slice(0, 3)).toEqual([2, 4, 8])
+    expect(Math.min(...gains)).toBeGreaterThan(0)
+    expect(gains.at(-1)).toBeGreaterThan(gains[0]! * 10)
   })
 })

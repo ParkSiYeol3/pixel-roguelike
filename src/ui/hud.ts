@@ -1,22 +1,29 @@
 import {
   BOSS_EVERY,
-  CLEAR_HEAL,
   enemyKinds,
-  enemyStats,
-  FIRST_PROMOTION_KILLS,
   isBossArea,
-  SECOND_PROMOTION_KILLS,
-  WHETSTONE_ATTACK,
 } from '../game/balance'
-import { isDoubled, isFirstJob, type SecondJob } from '../game/job'
-import type { GameState, Player } from '../game/state'
+import { countOf, tierOf } from '../game/blessing'
+import { isPromotionLevel, killsForLevel, levelOf } from '../game/growth'
+import { isDoubled, isFirstJob, isFocused, powerOf, type SecondJob } from '../game/job'
+import {
+  blocksPerArea,
+  clearHealOf,
+  potionHealOf,
+  whetstoneAttackOf,
+  type GameState,
+  type Player,
+} from '../game/state'
 import type { Treasure } from '../game/treasure'
+import { BLESSING_INFO, TIER_NAMES } from './blessingInfo'
+import { createBlock } from './card'
 import { BEGINNER, JOB_INFO } from './jobInfo'
 import { BOSS_NAMES, THEME_NAMES } from './names'
 import { createSprite, setSprite } from './sprite'
 import { TREASURE_INFO } from './treasureInfo'
 
 const DANGER_HP = 3
+const MAX_LEVEL_PIPS = 10
 
 const find = (selector: string) => document.querySelector<HTMLElement>(selector)!
 
@@ -25,6 +32,8 @@ export function drawHud(state: GameState, bestArea: number) {
   const { areaNumber, theme, player, enemies, kills } = state
   const job = player.job && JOB_INFO[player.job]
   const { name, bodyTile } = job ?? BEGINNER
+  // 직업의 규칙은 이름에 마우스를 올리면 다시 볼 수 있다.
+  find('.hero').title = job ? `${job.weapon}: ${job.rule}` : ''
 
   // 배경색을 지역에 맞춰서 맵과 페이지가 이어져 보이게 한다.
   document.body.dataset.theme = theme
@@ -47,33 +56,28 @@ export function drawHud(state: GameState, bestArea: number) {
   find('#job-title').textContent = name
   drawPips(find('#hearts'), player.hp, player.maxHp)
   find('#hp').textContent = `${player.hp} / ${player.maxHp}`
-  find('#attack').textContent = String(player.attack)
+  find('#attack').textContent = String(powerOf(player))
   drawTreasures(player)
 
-  const promotionPips = find('#promotion-pips')
-  promotionPips.hidden = job !== null
-  drawPips(promotionPips, kills, FIRST_PROMOTION_KILLS)
-  find('#growth-label').textContent = job ? job.weapon : '전직까지'
-  find('#growth').textContent = job ? job.summary : `${left(FIRST_PROMOTION_KILLS, kills)}마리`
+  drawLevel(kills)
   drawStatus(player)
-
-  const nextPromotion = find('#next-promotion')
-  nextPromotion.hidden = player.job === null || !isFirstJob(player.job)
-  nextPromotion.textContent = `2차 전직까지 ${left(SECOND_PROMOTION_KILLS, kills)}마리`
+  drawBlessings(player)
+  find('#potion-heal').textContent = String(potionHealOf(player))
+  find('#whetstone-attack').textContent = String(whetstoneAttackOf(player))
 
   // 체력이 얼마 남지 않으면 화면 가장자리를 붉게 한다.
   document.body.toggleAttribute('data-danger', player.hp > 0 && player.hp <= DANGER_HP)
 }
 
 /** 보스가 살아 있는 동안 이름과 남은 체력을 보여 준다. */
-function drawBoss({ theme, enemies, areaNumber }: GameState) {
+function drawBoss({ theme, enemies }: GameState) {
   const boss = enemies.find(({ kind }) => kind === 'boss')
   find('#enemy-pips').hidden = boss !== undefined
   find('#boss').hidden = boss === undefined
   if (!boss) return
 
   find('#boss-name').textContent = BOSS_NAMES[theme]
-  const share = boss.hp / enemyStats(areaNumber, 'boss').hp
+  const share = boss.hp / boss.maxHp
   find('#boss-hp').style.setProperty('--share', String(share))
 }
 
@@ -89,7 +93,40 @@ function drawTreasures({ treasures, revives }: Player) {
   holder.replaceChildren(...active.map((treasure) => createSprite(TREASURE_INFO[treasure].tile)))
 }
 
-const left = (goal: number, count: number) => Math.max(0, goal - count)
+/** 지금 레벨과, 다음 레벨에서 무엇을 고르는지 */
+function drawLevel(kills: number) {
+  const level = levelOf(kills)
+  const [from, to] = [killsForLevel(level), killsForLevel(level + 1)]
+  find('#level').textContent = `레벨 ${level}`
+  // 레벨이 오를수록 필요한 수가 늘어나므로, 칸이 화면을 넘지 않게 비율로 바꾼다.
+  const pips = Math.min(MAX_LEVEL_PIPS, to - from)
+  drawPips(find('#level-pips'), Math.floor(((kills - from) * pips) / (to - from)), pips)
+  const reward = isPromotionLevel(level + 1) ? '전직' : '축복'
+  find('#next-level').textContent = `${reward}까지 ${to - kills}마리`
+}
+
+/** 지금까지 고른 축복. 같은 것은 하나로 모으고 몇 개인지 적는다. */
+function drawBlessings(player: Player) {
+  const list = find('#blessings')
+  const owned = [...new Set(player.blessings)]
+  list.hidden = owned.length === 0
+  list.replaceChildren(
+    ...owned.map((blessing) => {
+      const { name, rule, icon } = BLESSING_INFO[blessing]
+      const tier = tierOf(blessing)
+      const count = countOf(player, blessing)
+      const item = document.createElement('li')
+      item.dataset.tier = tier
+      item.title = `${name} (${TIER_NAMES[tier]})\n${rule}`
+      // 이 지역에서 이미 쓴 불사조의 깃털은 흐리게, 준비된 집중은 밝게 보인다.
+      item.classList.toggle('used', blessing === 'undying' && player.hasEndured)
+      item.classList.toggle('ready', blessing === 'focus' && isFocused(player))
+      item.append(createSprite(icon, 'blessings'))
+      if (count > 1) item.append(createBlock('count', String(count)))
+      return item
+    }),
+  )
+}
 
 /** 조건이 맞을 때만 켜지는 2차 직업의 힘. 글자 너비가 바뀌지 않게 켜고 끄는 것은 색으로 보여 준다. */
 const STATUS_NAMES: Partial<Record<SecondJob, string>> = {
@@ -100,13 +137,15 @@ const STATUS_NAMES: Partial<Record<SecondJob, string>> = {
 
 function drawStatus(player: Player) {
   const { job, blocks } = player
-  const status = find('#status')
-  const text =
-    job === 'guardian' ? `막기 ${blocks}번` : job && !isFirstJob(job) ? STATUS_NAMES[job] : undefined
-
-  status.hidden = text === undefined
-  status.textContent = text ?? ''
-  status.classList.toggle('on', blocks > 0 || isDoubled(player))
+  const doubled = job && !isFirstJob(job) ? STATUS_NAMES[job] : undefined
+  const chips = [
+    ...(doubled ? [{ text: doubled, isOn: isDoubled(player) }] : []),
+    ...(blocksPerArea(player) > 0 ? [{ text: `막기 ${blocks}번`, isOn: blocks > 0 }] : []),
+  ]
+  find('#status').hidden = chips.length === 0
+  find('#status').replaceChildren(
+    ...chips.map(({ text, isOn }) => createBlock(isOn ? 'chip on' : 'chip', text)),
+  )
 }
 
 export function drawMute(isMuted: boolean) {
@@ -114,12 +153,12 @@ export function drawMute(isMuted: boolean) {
 }
 
 /** 지금 무엇을 하면 좋은지 한 줄로 알려 준다. */
-function goalOf({ enemies, items }: GameState): string {
+function goalOf({ enemies, items, player }: GameState): string {
   if (enemies.some(({ kind }) => kind === 'boss')) return '군주를 쓰러뜨리면 문이 열림'
   if (items.some(({ kind }) => kind === 'chest')) return '상자를 열면 보물 획득'
-  if (enemies.length > 0) return `모두 잡으면 체력 +${CLEAR_HEAL}, 숫돌 획득`
+  if (enemies.length > 0) return `모두 잡으면 체력 +${clearHealOf(player)}, 숫돌 획득`
   if (items.some(({ kind }) => kind === 'whetstone')) {
-    return `숫돌을 주우면 공격력 +${WHETSTONE_ATTACK}`
+    return `숫돌을 주우면 공격력 +${whetstoneAttackOf(player)}`
   }
   return '문으로 나가면 다음 지역'
 }

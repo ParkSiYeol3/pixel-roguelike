@@ -380,8 +380,26 @@ export class Effects {
     })
   }
 
+  /** 칸을 가운데에 두고 range칸까지 번지는 폭발. 이어서 터지면 delay만큼 차례로 보여 준다. */
+  blast(cell: Position, range: number, delay: number) {
+    const { x, y } = centerOf(cell)
+    const reach = (range + 0.5) * TILE_SIZE
+    this.draw(420, delay, (shapes, progress) => {
+      const size = reach * easeOut(Math.min(1, progress * 1.6))
+      const rest = 1 - progress
+      shapes.fillStyle(0xf77622, 0.45 * rest).fillCircle(x, y, size)
+      shapes.fillStyle(EFFECT_COLORS.gold, 0.6 * rest).fillCircle(x, y, size * 0.6)
+      shapes.fillStyle(EFFECT_COLORS.white, rest).fillCircle(x, y, size * 0.3 * rest)
+      shapes.lineStyle(1 + 3 * rest, EFFECT_COLORS.gold, rest).strokeCircle(x, y, size)
+    })
+    this.scene.time.delayedCall(delay, () => {
+      this.burst(cell, [0xf77622, EFFECT_COLORS.gold, EFFECT_COLORS.red, 0x5a6988], 26, 130)
+      this.shake(0.01)
+    })
+  }
+
   /** 하늘에서 칸으로 떨어지는 번개 */
-  private lightning(cell: Position, color: number) {
+  lightning(cell: Position, color: number) {
     if (isCalm()) return
     const { x, y } = centerOf(cell)
     const joints = 5

@@ -1,6 +1,8 @@
+import { tierOf } from '../game/blessing'
 import { firstJobOf, isFirstJob } from '../game/job'
-import { choicesOf, type Action, type GameState } from '../game/state'
-import { createCard, type CardContent } from './card'
+import { blessingChoices, choicesOf, type Action, type GameState } from '../game/state'
+import { BLESSING_INFO, TIER_NAMES } from './blessingInfo'
+import { createBlock, createCard, type CardContent } from './card'
 import { JOB_INFO } from './jobInfo'
 import { TREASURE_INFO } from './treasureInfo'
 
@@ -8,27 +10,54 @@ const picker = document.querySelector<HTMLElement>('#picker')!
 const heading = document.querySelector<HTMLElement>('#picker-heading')!
 const note = document.querySelector<HTMLElement>('#picker-note')!
 const cards = document.querySelector<HTMLElement>('#picker-cards')!
+const extra = document.querySelector<HTMLElement>('#picker-extra')!
 
-/** 직업이나 보물을 고를 차례가 되면, 고를 수 있는 카드를 보여 준다. */
+/** 직업, 보물, 축복을 고를 차례가 되면, 고를 수 있는 카드를 보여 준다. */
 export function drawPicker(state: GameState, onPick: (choice: Action) => void) {
-  const { job, isChoosingTreasure } = state.player
   const choices = choicesOf(state)
+  const first = choices[0]
+  picker.hidden = first === undefined
+  if (!first) return
 
-  picker.hidden = choices.length === 0
-  if (isChoosingTreasure) {
-    heading.textContent = '보물을 하나 고르세요'
-    note.textContent = '보물의 힘은 이번 판이 끝날 때까지 이어집니다.'
-  } else {
-    heading.textContent = job
-      ? `${JOB_INFO[job].name}의 다음 길을 고르세요`
-      : '전직할 무기를 고르세요'
-    note.textContent = '한 번 고르면 이번 판에서는 바꿀 수 없습니다.'
+  const [title, description] = headingOf(state, first)
+  heading.textContent = title
+  note.textContent = description
+  picker.dataset.tier = first.type === 'takeBlessing' ? tierOf(first.blessing) : ''
+
+  const buttons = choices.map((choice, i) => {
+    const keyLabel = String(i + 1)
+    const pick = () => onPick(choice)
+    return choice.type === 'reroll'
+      ? createRerollButton(keyLabel, pick)
+      : createCard({ ...contentOf(choice), keyLabel }, pick)
+  })
+  cards.replaceChildren(...buttons.filter((button) => button.matches('.card')))
+  extra.replaceChildren(...buttons.filter((button) => !button.matches('.card')))
+}
+
+function headingOf(state: GameState, first: Action): readonly [string, string] {
+  switch (first.type) {
+    case 'takeTreasure':
+      return ['보물을 하나 고르세요', '보물의 힘은 이번 판이 끝날 때까지 이어집니다.']
+    case 'takeBlessing': {
+      const tier = TIER_NAMES[tierOf(blessingChoices(state)[0]!)]
+      return [`${tier} 축복을 하나 고르세요`, '직업이나 다른 축복과 겹쳐서 강해집니다.']
+    }
+    default: {
+      const { job } = state.player
+      const title = job ? `${JOB_INFO[job].name}의 다음 길을 고르세요` : '전직할 무기를 고르세요'
+      return [title, '한 번 고르면 이번 판에서는 바꿀 수 없습니다.']
+    }
   }
-  cards.replaceChildren(
-    ...choices.map((choice, i) =>
-      createCard({ ...contentOf(choice), keyLabel: String(i + 1) }, () => onPick(choice)),
-    ),
-  )
+}
+
+function createRerollButton(keyLabel: string, onClick: () => void): HTMLButtonElement {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'reroll'
+  button.append('한 번 다시 뽑기', createBlock('key', keyLabel))
+  button.addEventListener('click', onClick)
+  return button
 }
 
 function contentOf(choice: Action): Omit<CardContent, 'keyLabel'> {
@@ -39,6 +68,18 @@ function contentOf(choice: Action): Omit<CardContent, 'keyLabel'> {
         look: choice.treasure,
         isAdvanced: true,
         tiles: [tile],
+        title: name,
+        subtitle: summary,
+        diagram,
+        text: rule,
+      }
+    }
+    case 'takeBlessing': {
+      const { name, summary, rule, icon, diagram } = BLESSING_INFO[choice.blessing]
+      return {
+        look: tierOf(choice.blessing),
+        sheet: 'blessings',
+        tiles: [icon],
         title: name,
         subtitle: summary,
         diagram,
@@ -60,6 +101,7 @@ function contentOf(choice: Action): Omit<CardContent, 'keyLabel'> {
       }
     }
     case 'move':
-      throw new Error('움직이는 것은 카드로 고르지 않습니다.')
+    case 'reroll':
+      throw new Error(`카드로 고르지 않는 행동입니다: ${choice.type}`)
   }
 }

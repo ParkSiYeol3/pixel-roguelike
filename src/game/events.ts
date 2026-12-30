@@ -1,4 +1,5 @@
 import type { Item } from './area'
+import type { Blessing } from './blessing'
 import type { Aim } from './boss'
 import type { EnemyKind } from './enemy'
 import type { Job } from './job'
@@ -14,6 +15,14 @@ export type GameEvent =
   | { readonly type: 'playerAttack'; readonly direction: Direction }
   | (Position & { readonly type: 'enemyHurt'; readonly id: number; readonly damage: number })
   | (Position & { readonly type: 'enemyDeath'; readonly kind: EnemyKind })
+  /** 서리의 축복으로 얼어서 다음 턴을 쉰다. */
+  | (Position & { readonly type: 'freeze'; readonly id: number })
+  /** 사신의 축복으로 바로 쓰러진다. enemyDeath가 이어진다. */
+  | (Position & { readonly type: 'reap' })
+  /** 폭풍의 축복으로 번개가 떨어진다. enemyHurt가 이어진다. */
+  | (Position & { readonly type: 'storm' })
+  /** 폭발의 축복으로 쓰러진 적이 터진다. 다친 적마다 enemyHurt가 이어진다. */
+  | (Position & { readonly type: 'explode' })
   /** 처형인이 적을 쓰러뜨려서, 적의 차례 없이 한 번 더 행동한다. */
   | { readonly type: 'extraTurn' }
   /** 막아 낸 공격은 damage가 0이다. */
@@ -33,10 +42,15 @@ export type GameEvent =
   | { readonly type: 'breakWalls'; readonly cells: readonly Position[] }
   | { readonly type: 'takeItem'; readonly kind: Item['kind'] }
   | { readonly type: 'takeTreasure'; readonly treasure: Treasure }
+  /** 불사의 축복으로 쓰러질 공격을 버틴다. */
+  | { readonly type: 'endure' }
   /** 부활의 지팡이로 되살아난다. */
   | { readonly type: 'revive' }
   | { readonly type: 'heal'; readonly amount: number }
   | { readonly type: 'clear' }
   | { readonly type: 'enterArea' }
   | { readonly type: 'promote'; readonly job: Job }
+  | { readonly type: 'levelUp'; readonly level: number }
+  | { readonly type: 'reroll' }
+  | { readonly type: 'takeBlessing'; readonly blessing: Blessing }
   | { readonly type: 'gameOver' }

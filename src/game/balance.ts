@@ -1,3 +1,4 @@
+import type { Tier } from './blessing'
 import type { EnemyKind } from './enemy'
 
 // 난이도를 정하는 숫자를 모아 둔다. 값은 가상 플레이어를 돌려 보고 정했다(DEVLOG 참고).
@@ -32,22 +33,26 @@ export const POTION_HEAL = 4
 /** 숫돌은 지역의 마지막 적이 떨어뜨린다. 바닥에 두면 싸우지 않고 줍기만 해도 똑같이 강해진다. */
 export const WHETSTONE_ATTACK = 1
 
-/** 지역을 지날수록 적이 강해진다. areaNumber는 1부터 센다. */
+/**
+ * 지역을 지날수록 적이 강해진다. areaNumber는 1부터 센다.
+ * 축복이 쌓여서 플레이어가 점점 빨리 강해지므로, 적의 체력과 공격력도 뒤로 갈수록 더 크게 오른다.
+ */
 export function enemyStats(
   areaNumber: number,
   kind: EnemyKind,
 ): { readonly hp: number; readonly attack: number } {
-  const attack = 1 + Math.floor((areaNumber - 1) / 3)
+  const attack = 1 + Math.floor((areaNumber - 1) / 3) + Math.max(0, Math.floor((areaNumber - 5) / 2))
+  const toughness = Math.round(areaNumber * 1.12 ** (areaNumber - 1))
 
   switch (kind) {
     case 'grunt':
-      return { hp: 2 * areaNumber, attack }
+      return { hp: 2 * toughness, attack }
     case 'bat':
-      return { hp: areaNumber, attack }
+      return { hp: toughness, attack }
     case 'ogre':
-      return { hp: 3 * areaNumber, attack: attack + 1 }
+      return { hp: 3 * toughness, attack: attack + 1 }
     case 'boss':
-      return { hp: 9 * areaNumber, attack: attack + 3 }
+      return { hp: 9 * toughness, attack: attack + 3 }
   }
 }
 
@@ -72,9 +77,9 @@ export function enemyKinds(areaNumber: number): readonly EnemyKind[] {
 
 /** 지역의 적을 모두 잡으면 회복하는 체력. 크면 다친 채로 다음 지역에 가는 긴장이 사라진다. */
 export const CLEAR_HEAL = 1
-/** 지금까지 잡은 적이 이만큼이면 1차, 2차 전직을 할 수 있다. */
-export const FIRST_PROMOTION_KILLS = 7
-export const SECOND_PROMOTION_KILLS = 18
+/** 이 레벨이 되면 1차, 2차 전직을 한다. 필요한 처치 수는 growth.ts에 있다. */
+export const FIRST_PROMOTION_LEVEL = 3
+export const SECOND_PROMOTION_LEVEL = 5
 
 /** 성기사가 적을 쓰러뜨릴 때마다 회복하는 체력 */
 export const PALADIN_HEAL = 1
@@ -91,3 +96,26 @@ export const ELIXIR_HP = 3
 export const HAMMER_ATTACK = 3
 /** 부활의 지팡이로 되살아날 때의 체력 */
 export const REVIVE_HP = 4
+
+/** 축복을 뽑을 때 등급마다의 확률. 레벨마다 한 번 다시 뽑을 수 있다. */
+export const TIER_CHANCES: Record<Tier, number> = { common: 0.65, rare: 0.27, legendary: 0.08 }
+/** 행운의 축복을 고른 뒤의 확률 */
+export const LUCKY_TIER_CHANCES: Record<Tier, number> = { common: 0.3, rare: 0.4, legendary: 0.3 }
+
+export const STRENGTH_ATTACK = 1
+export const VITALITY_HP = 6
+export const HERBS_HEAL = 2
+export const REST_HEAL = 3
+export const AMBUSH_DAMAGE = 2
+/** 흡혈: 이만큼 쓰러뜨릴 때마다 체력을 1 회복한다. */
+export const LEECH_KILLS = 2
+/** 집중: 이만큼 공격할 때마다 마지막 공격의 피해가 2배다. */
+export const FOCUS_STRIKES = 3
+/** 방패: 하나마다 지역에서 막는 공격의 수 */
+export const BARRIER_BLOCKS = 2
+/** 폭풍: 번개가 닿는 거리(칸) */
+export const STORM_RANGE = 5
+/** 대장장이: 숫돌 하나로 더 오르는 공격력 */
+export const FORGE_ATTACK = 1
+/** 폭발: 쓰러진 적에게서 이 칸 수 안에 있는 적이 다친다. */
+export const EXPLOSION_RANGE = 3

@@ -3,12 +3,13 @@ import {
   CLEAR_HEAL,
   ELIXIR_HP,
   enemyStats,
-  FIRST_PROMOTION_KILLS,
+  FIRST_PROMOTION_LEVEL,
   HAMMER_ATTACK,
   PLAYER_ATTACK,
   PLAYER_HP,
   REVIVE_HP,
 } from './balance'
+import { killsForLevel } from './growth'
 import { FIRST_JOBS } from './job'
 import { parseLevel } from './level'
 import type { Direction } from './map'
@@ -82,7 +83,7 @@ describe('step: 보물', () => {
   })
 
   it('전직할 차례와 겹치면 보물을 먼저 고른다', () => {
-    const both = { ...opened, kills: FIRST_PROMOTION_KILLS }
+    const both = { ...opened, kills: killsForLevel(FIRST_PROMOTION_LEVEL) }
 
     expect(choicesOf(both)).toEqual(TREASURES.map(take))
     expect(choicesOf(step(both, take('staff')))).toEqual(

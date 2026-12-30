@@ -1,8 +1,10 @@
-import { BOSS_SIGHT, BOSS_SUMMON_COUNT, ENEMY_SIGHT, enemyKinds, enemyStats } from './balance'
+import { BOSS_SIGHT, BOSS_SUMMON_COUNT, ENEMY_SIGHT, enemyKinds } from './balance'
+import { hasBlessing } from './blessing'
 import { chooseAim, stepsToward } from './boss'
+import { explodeFallen, hurtEnemy } from './combat'
 import { createEnemy, type Enemy } from './enemy'
 import type { GameEvent } from './events'
-import { firstJobOf } from './job'
+import { firstJobOf, powerOf } from './job'
 import { breakWalls, distanceBetween, isSamePosition, isWalkable, type Position } from './map'
 import { reachableFrom } from './maps/region'
 import { findPath } from './path'
@@ -14,6 +16,8 @@ export function runEnemyTurn(state: GameState, events: GameEvent[]): GameState {
   let map = state.map
   let player = state.player
   let wasAttacked = false
+  /** 불사의 축복으로 버틴 턴에는 더 다치지 않는다. */
+  let isEnduring = false
   const enemies = [...state.enemies]
   const isKnight = player.job !== null && firstJobOf(player.job) === 'knight'
 
@@ -27,12 +31,19 @@ export function runEnemyTurn(state: GameState, events: GameEvent[]): GameState {
     const isBlocked = !isCovered && player.blocks > 0
     if (isBlocked) player = { ...player, blocks: player.blocks - 1 }
 
-    const damage = isCovered || isBlocked ? 0 : attacker.attack
-    player = hurt(player, damage)
+    const damage = isCovered || isBlocked || isEnduring ? 0 : attacker.attack
     events.push({ type: 'enemyAttack', id: attacker.id, kind: attacker.kind, damage })
+    if (damage >= player.hp && hasBlessing(player, 'undying') && !player.hasEndured) {
+      isEnduring = true
+      player = { ...player, hp: player.maxHp, hasEndured: true }
+      events.push({ type: 'endure' })
+    } else {
+      player = hurt(player, damage)
+    }
+
     // 멀리서 공격한 보스에게는 반격이 닿지 않는다.
     const canCounter = isKnight && distanceBetween(attacker, player) === 1
-    return canCounter ? hurtEnemy(attacker, player.attack, events) : attacker
+    return canCounter ? hurtEnemy(player, attacker, powerOf(player), events) : attacker
   }
 
   /** i번째 적이 한 번 행동한다. 더 행동할 수 있으면(한 칸 다가왔으면) true를 돌려준다. */
@@ -69,7 +80,7 @@ export function runEnemyTurn(state: GameState, events: GameEvent[]): GameState {
       enemies[i] = isHit ? attack(tired) : tired
       return
     }
-    if (!boss.hasSummoned && boss.hp * 2 <= enemyStats(areaNumber, 'boss').hp) {
+    if (!boss.hasSummoned && boss.hp * 2 <= boss.maxHp) {
       enemies[i] = { ...boss, hasSummoned: true }
       return summon(boss)
     }
@@ -118,15 +129,6 @@ export function runEnemyTurn(state: GameState, events: GameEvent[]): GameState {
     if (act(i, enemy) && enemy.kind === 'bat') act(i, enemies[i]!)
   })
 
-  return { ...state, map, player, enemies: enemies.filter(isAlive) }
-}
-
-/** 적의 체력을 깎고, 다쳤거나 쓰러진 일을 적어 둔다. */
-export function hurtEnemy(enemy: Enemy, damage: number, events: GameEvent[]): Enemy {
-  const { id, kind, x, y } = enemy
-  const next = hurt(enemy, damage)
-
-  events.push({ type: 'enemyHurt', id, x, y, damage })
-  if (!isAlive(next)) events.push({ type: 'enemyDeath', kind, x, y })
-  return next
+  const left = explodeFallen(player, enemies, events).filter(isAlive)
+  return { ...state, map, player, enemies: left }
 }

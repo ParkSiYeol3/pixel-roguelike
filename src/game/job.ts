@@ -1,4 +1,5 @@
-import { CHARGE_STEPS, RAGE_HP } from './balance'
+import { AMBUSH_DAMAGE, CHARGE_STEPS, FOCUS_STRIKES, RAGE_HP } from './balance'
+import { countOf, hasBlessing } from './blessing'
 import type { Enemy } from './enemy'
 import {
   distanceBetween,
@@ -107,10 +108,23 @@ export function isDoubled(player: Player, direction = player.run?.direction): bo
   }
 }
 
-/** 그 방향으로 공격할 때 적 하나에게 들어가는 피해 */
-export function attackDamage(player: Player, direction: Direction, enemy: Position): number {
-  if (isDoubled(player, direction)) return player.attack * 2
+/** 이번 공격이 집중의 축복으로 2배가 되는 차례인지 */
+export function isFocused(player: Player): boolean {
+  return hasBlessing(player, 'focus') && player.strikes % FOCUS_STRIKES === FOCUS_STRIKES - 1
+}
 
+/** 유리 칼의 축복까지 더한 공격력. 반격, 번개, 폭발의 피해는 이만큼이다. */
+export function powerOf(player: Player): number {
+  return player.attack * (hasBlessing(player, 'glass') ? 2 : 1)
+}
+
+/** 그 방향으로 공격할 때 적 하나에게 들어가는 피해. 2배가 여럿이면 모두 곱한다. */
+export function attackDamage(player: Player, direction: Direction, enemy: Enemy): number {
+  const isFresh = enemy.hp === enemy.maxHp
+  const ambush = isFresh ? countOf(player, 'ambush') * AMBUSH_DAMAGE : 0
   const isFar = player.job === 'pikeman' && distanceBetween(player, enemy) > 1
-  return isFar ? Math.ceil(player.attack / 2) : player.attack
+
+  const doubles = [isDoubled(player, direction), isFocused(player)].filter(Boolean).length
+  const damage = (powerOf(player) + ambush) * 2 ** doubles
+  return isFar ? Math.ceil(damage / 2) : damage
 }

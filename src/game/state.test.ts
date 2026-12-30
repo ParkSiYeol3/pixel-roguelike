@@ -3,16 +3,17 @@ import {
   CLEAR_HEAL,
   ENEMY_SIGHT,
   enemyStats,
-  FIRST_PROMOTION_KILLS,
+  FIRST_PROMOTION_LEVEL,
   GUARDIAN_BLOCKS,
   PALADIN_HEAL,
   PLAYER_ATTACK,
   PLAYER_HP,
   POTION_HEAL,
   RAGE_HP,
-  SECOND_PROMOTION_KILLS,
+  SECOND_PROMOTION_LEVEL,
   WHETSTONE_ATTACK,
 } from './balance'
+import { blessingsEarned, killsForLevel } from './growth'
 import { FIRST_JOBS, SECOND_JOBS, type Job } from './job'
 import { parseLevel } from './level'
 import type { Direction } from './map'
@@ -27,12 +28,20 @@ import {
 } from './state'
 
 const ENEMY_HP = enemyStats(1, 'grunt').hp
+const FIRST_PROMOTION_KILLS = killsForLevel(FIRST_PROMOTION_LEVEL)
+const SECOND_PROMOTION_KILLS = killsForLevel(SECOND_PROMOTION_LEVEL)
 
 const move = (direction: Direction) => ({ type: 'move', direction }) as const
 
 const withPlayer = (state: GameState, changes: Partial<Player>): GameState => ({
   ...state,
   player: { ...state.player, ...changes },
+})
+
+/** 그만큼 잡았고, 그동안 받을 축복은 모두 고른 상태. 싸움에 영향이 없는 행운으로 채운다. */
+const withKills = (state: GameState, kills: number): GameState => ({
+  ...withPlayer(state, { blessings: Array(blessingsEarned(kills)).fill('luck') }),
+  kills,
 })
 
 describe('step: 이동', () => {
@@ -258,7 +267,7 @@ describe('step: 적을 잡은 보상', () => {
 })
 
 describe('step: 전직', () => {
-  const ready = { ...parseLevel(['e..@.']), kills: FIRST_PROMOTION_KILLS }
+  const ready = withKills(parseLevel(['e..@.']), FIRST_PROMOTION_KILLS)
 
   it('정해진 수만큼 잡으면 고를 수 있다', () => {
     expect(promotionChoices({ ...ready, kills: FIRST_PROMOTION_KILLS - 1 })).toEqual([])
@@ -268,7 +277,7 @@ describe('step: 전직', () => {
 
   it.each(FIRST_JOBS)('%s: 더 잡으면 이어지는 두 직업 중 하나를 고르고, 거기서 끝난다', (job) => {
     const first = withPlayer(ready, { job })
-    const second = { ...first, kills: SECOND_PROMOTION_KILLS }
+    const second = withKills(first, SECOND_PROMOTION_KILLS)
     const [left, right] = SECOND_JOBS[job]
 
     expect(promotionChoices({ ...second, kills: SECOND_PROMOTION_KILLS - 1 })).toEqual([])
@@ -282,7 +291,7 @@ describe('step: 전직', () => {
   })
 
   it('다른 갈래의 2차 직업이나, 1차를 건너뛴 2차 직업은 고를 수 없다', () => {
-    const knight = { ...withPlayer(ready, { job: 'knight' }), kills: SECOND_PROMOTION_KILLS }
+    const knight = withKills(withPlayer(ready, { job: 'knight' }), SECOND_PROMOTION_KILLS)
 
     expect(step(knight, { type: 'promote', job: 'berserker' })).toBe(knight)
     expect(step(knight, { type: 'promote', job: 'lancer' })).toBe(knight)
@@ -307,7 +316,8 @@ describe('step: 전직', () => {
   })
 
   it('직업과 잡은 수는 다음 지역에서도 이어진다', () => {
-    const next = step({ ...withPlayer(parseLevel(['@>']), { job: 'warrior' }), kills: 9 }, move('right'))
+    const warrior = withPlayer(parseLevel(['@>']), { job: 'warrior' })
+    const next = step(withKills(warrior, 9), move('right'))
 
     expect(next).toMatchObject({ areaNumber: 2, kills: 9, player: { job: 'warrior' } })
   })
@@ -448,7 +458,7 @@ describe('step: 2차 직업', () => {
   })
 
   it('수호 기사: 전직할 때와 지역이 바뀔 때 막을 수 있는 횟수가 다시 찬다', () => {
-    const ready = { ...as('knight', ['@.']), kills: SECOND_PROMOTION_KILLS }
+    const ready = withKills(as('knight', ['@.']), SECOND_PROMOTION_KILLS)
     const promote = (job: Job) => step(ready, { type: 'promote', job }).player.blocks
     expect(promote('guardian')).toBe(GUARDIAN_BLOCKS)
     expect(promote('paladin')).toBe(0)
@@ -660,7 +670,7 @@ describe('step: 일어난 일(events)', () => {
     expect(typesOf(step(parseLevel(['@w']), move('right')))).toEqual(['step', 'takeItem'])
     expect(typesOf(step(parseLevel(['@>']), move('right')))).toEqual(['step', 'enterArea'])
 
-    const ready = { ...parseLevel(['@.']), kills: FIRST_PROMOTION_KILLS }
+    const ready = withKills(parseLevel(['@.']), FIRST_PROMOTION_KILLS)
     expect(step(ready, { type: 'promote', job: 'knight' }).events).toEqual([
       { type: 'promote', job: 'knight' },
     ])

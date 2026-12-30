@@ -35,6 +35,15 @@ const SOUNDS = {
   chest: { file: 'sfx_coin_cluster3', volume: 0.35 },
   takeTreasure: { file: 'sfx_sounds_fanfare3', volume: 0.4 },
   revive: { file: 'sfx_sounds_powerup9', volume: 0.3 },
+  levelUp: { file: 'sfx_sounds_powerup3', volume: 0.3 },
+  legendary: { file: 'sfx_sounds_powerup12', volume: 0.3 },
+  takeBlessing: { file: 'sfx_sounds_powerup8', volume: 0.3 },
+  reroll: { file: 'sfx_sounds_pause4_in', volume: 0.3 },
+  freeze: { file: 'sfx_exp_shortest_soft6', volume: 0.3 },
+  reap: { file: 'sfx_exp_shortest_hard9', volume: 0.35 },
+  storm: { file: 'sfx_exp_short_hard4', volume: 0.3 },
+  explode: { file: 'sfx_exp_short_hard6', volume: 0.35 },
+  endure: { file: 'sfx_sounds_powerup13', volume: 0.3 },
 } satisfies Record<string, Sound>
 
 export type SoundName = keyof typeof SOUNDS

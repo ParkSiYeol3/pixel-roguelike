@@ -1,6 +1,9 @@
-import { firstJobOf, isFirstJob, type Job } from '../game/job'
+import { countOf, tierOf } from '../game/blessing'
+import { levelOf } from '../game/growth'
+import { firstJobOf, isFirstJob, powerOf, type Job } from '../game/job'
 import { isGameOver, type GameState } from '../game/state'
 import { enemyTile } from '../scenes/tiles'
+import { BLESSING_INFO } from './blessingInfo'
 import { createBanner, createBlock } from './card'
 import { BEGINNER, JOB_INFO } from './jobInfo'
 import { enemyName, THEME_NAMES } from './names'
@@ -29,13 +32,27 @@ function createResultCard(state: GameState, previousBest: number): HTMLElement {
   const rows = [
     createRow('도달한 곳', `${areaNumber}번째 지역 · ${THEME_NAMES[theme]}`),
     createRow('최고 기록', isNewBest ? '새 기록!' : `${previousBest}번째 지역`, isNewBest),
-    createRow('잡은 적', `${kills}마리`),
-    createRow('공격력', String(player.attack)),
+    createRow('잡은 적', `${kills}마리 · 레벨 ${levelOf(kills)}`),
+    createRow('공격력', String(powerOf(player))),
   ]
   if (player.treasures.length > 0) {
     const row = createRow('보물', '')
     row.lastElementChild!.append(
       ...player.treasures.map((treasure) => createSprite(TREASURE_INFO[treasure].tile)),
+    )
+    rows.push(row)
+  }
+  if (player.blessings.length > 0) {
+    const row = createRow('축복', '')
+    row.classList.add('blessings')
+    const owned = [...new Set(player.blessings)]
+    row.lastElementChild!.append(
+      ...owned.map((blessing) => {
+        const icon = createBlock('owned', countOf(player, blessing) > 1 ? String(countOf(player, blessing)) : '')
+        icon.dataset.tier = tierOf(blessing)
+        icon.prepend(createSprite(BLESSING_INFO[blessing].icon, 'blessings'))
+        return icon
+      }),
     )
     rows.push(row)
   }

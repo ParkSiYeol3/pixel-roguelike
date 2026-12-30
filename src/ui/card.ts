@@ -1,10 +1,12 @@
-import { createSprite } from './sprite'
+import { createSprite, type Sheet } from './sprite'
 
 export type CardContent = {
   /** style.css의 .card[data-look]에서 색을 정한다. */
   readonly look: string
-  /** 깃발 위에 크게 그릴 그림들. public/tiles/dungeon.png의 번호다. */
+  /** 깃발 위에 크게 그릴 그림들. sheet 그림의 번호다. */
   readonly tiles: readonly number[]
+  /** 적지 않으면 dungeon이다. */
+  readonly sheet?: Sheet
   readonly title: string
   readonly subtitle: string
   /** 규칙을 보여 주는 칸 그림. 글자의 뜻은 CELLS에 있다. */
@@ -26,9 +28,11 @@ const CELLS: Partial<Record<string, string>> = {
   h: 'heart',
   '-': 'heart lost',
   '+': 'heart gained',
+  i: 'ice',
+  '*': 'star',
 }
 
-/** 깃발 모양 카드. 직업과 보물을 고를 때, 새 적을 소개할 때 함께 쓴다. 카드 전체가 버튼이다. */
+/** 깃발 모양 카드. 직업, 보물, 축복을 고를 때, 새 적을 소개할 때 함께 쓴다. 카드 전체가 버튼이다. */
 export function createCard(content: CardContent, onClick: () => void): HTMLButtonElement {
   const card = document.createElement('button')
   card.type = 'button'
@@ -38,7 +42,7 @@ export function createCard(content: CardContent, onClick: () => void): HTMLButto
   card.addEventListener('click', onClick)
 
   card.append(
-    createBanner(content.tiles),
+    createBanner(content.tiles, content.sheet),
     createBlock('card-title', content.title),
     createBlock('card-subtitle', content.subtitle),
     createDiagram(content.diagram),
@@ -49,9 +53,9 @@ export function createCard(content: CardContent, onClick: () => void): HTMLButto
 }
 
 /** 깃발 모양 배경 위에 그림을 크게 그린다. */
-export function createBanner(tiles: readonly number[]): HTMLElement {
+export function createBanner(tiles: readonly number[], sheet?: Sheet): HTMLElement {
   const banner = createBlock('card-banner')
-  banner.append(...tiles.map((tile) => createSprite(tile)))
+  banner.append(...tiles.map((tile) => createSprite(tile, sheet)))
   return banner
 }
 

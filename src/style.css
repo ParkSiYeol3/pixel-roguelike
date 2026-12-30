@@ -120,6 +120,12 @@ body[data-theme] #loading {
   image-rendering: pixelated;
 }
 
+/* 축복 아이콘은 가로로 16칸이다. */
+.sprite[data-sheet='blessings'] {
+  background-image: url('/tiles/blessings.png');
+  background-size: calc(256px * var(--scale));
+}
+
 /*
  * 위아래 막대. 맵의 맨 위와 맨 아래 줄은 항상 벽이라서, 그 줄까지는 겹쳐도 된다.
  * 2배로 키운 맵은 높이가 704px, 한 줄이 32px이다. 창이 낮으면 막대도 그만큼 낮춘다.
@@ -248,21 +254,107 @@ body[data-theme] #loading {
   background: var(--gold);
 }
 
+#level {
+  color: var(--gold);
+}
+
 #status {
+  display: flex;
+  gap: 4px;
+}
+
+.chip {
   padding: 4px 8px;
   background: var(--panel);
   color: var(--muted);
-  font: inherit;
   font-weight: 600;
 }
 
-#status.on {
+.chip.on {
   background: var(--gold);
   color: var(--ink);
 }
 
-#next-promotion {
-  color: var(--gold);
+/* 축복의 등급마다 색이 다르다. 전설은 무지개색이 흐른다. */
+[data-tier='common'],
+[data-look='common'] {
+  --tier: var(--muted);
+}
+
+[data-tier='rare'],
+[data-look='rare'] {
+  --tier: var(--gold);
+}
+
+[data-tier='legendary'],
+[data-look='legendary'] {
+  --tier: linear-gradient(90deg, #c874ff, #2ce8f5, #63c74d, #fee761, #f77622, #e43b44, #c874ff);
+}
+
+/*
+ * 지금까지 고른 축복. 맵의 맨 왼쪽 줄은 항상 벽이라서 겹쳐도 된다.
+ * 위아래 막대 사이에 세로로 쌓고, 넘치면 옆으로 한 줄을 더 쓴다.
+ */
+#blessings {
+  position: fixed;
+  top: calc(var(--bar-gap) + var(--bar-height) + 8px);
+  bottom: calc(var(--bar-gap) + var(--bar-height) + 8px);
+  left: 4px;
+  display: flex;
+  flex-flow: column wrap;
+  align-content: start;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#blessings li,
+.owned {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  background: linear-gradient(var(--ink), var(--ink)) padding-box, var(--tier-fill) border-box;
+  border: 2px solid transparent;
+  --tier-fill: linear-gradient(var(--tier), var(--tier));
+}
+
+#blessings li {
+  pointer-events: auto;
+}
+
+:is(#blessings li, .owned)[data-tier='legendary'] {
+  --tier-fill: var(--tier);
+}
+
+#blessings .sprite {
+  --scale: 1.5;
+}
+
+#blessings .used {
+  opacity: 0.45;
+}
+
+#blessings .ready {
+  box-shadow: 0 0 0 2px var(--gold);
+}
+
+#blessings .count,
+.owned {
+  font: var(--pixel);
+}
+
+#blessings .count {
+  position: absolute;
+  right: -2px;
+  bottom: -4px;
+  text-shadow:
+    1px 0 var(--ink),
+    -1px 0 var(--ink),
+    0 1px var(--ink),
+    0 -1px var(--ink);
 }
 
 /* 최대 체력이 늘면 열 개씩 줄을 바꾼다. */
@@ -338,9 +430,16 @@ body[data-theme] #loading {
   }
 }
 
-/* 더 좁은 창에서는 전직해서 직업 설명이 길어지기만 해도 숨긴다. */
+/* 더 좁은 창에서는 전직해서 상태 표시가 나오기만 해도 숨긴다. */
+/* 더 좁으면 축복을 고르기 시작할 때부터 숨긴다. */
+@media (max-width: 1179px) {
+  .bottom:has(#blessings:not([hidden])) .legend {
+    display: none;
+  }
+}
+
 @media (max-width: 1311px) {
-  .growth:has(#promotion-pips[hidden]) + .legend {
+  .growth:has(#status:not([hidden])) + .legend {
     display: none;
   }
 }
@@ -364,8 +463,11 @@ body[data-theme] #loading {
     hold 500ms;
 }
 
+/* 이어서 나온 카드를 잘못 누르지 않게, 카드도 나온 뒤 잠깐은 눌리지 않는다. */
 .overlay .card {
-  animation: rise 250ms ease-out backwards;
+  animation:
+    rise 250ms ease-out backwards,
+    hold 500ms;
 }
 
 .overlay .card:nth-child(2) {
@@ -525,6 +627,70 @@ a:focus-visible {
   --look: #124e89;
 }
 
+.card[data-look='common'] {
+  --look: var(--line);
+  border-color: var(--muted);
+}
+
+.card[data-look='rare'] {
+  --look: #b86f50;
+  border-color: var(--gold);
+}
+
+/* 무지개색 테두리가 옆으로 흐르고, 카드 둘레로 빛이 번진다. */
+.card[data-look='legendary'] {
+  --look: #68386c;
+  border-color: transparent;
+  background:
+    linear-gradient(var(--ink), var(--ink)) padding-box,
+    var(--tier) 0 / 200% border-box;
+  box-shadow: 0 0 32px rgb(200 116 255 / 60%);
+}
+
+.overlay .card[data-look='legendary'] {
+  animation:
+    rise 250ms ease-out backwards,
+    hold 500ms,
+    flow 3s linear infinite;
+}
+
+.card[data-look='legendary'] .card-banner {
+  background: linear-gradient(135deg, #68386c, #124e89 50%, #68386c);
+}
+
+@keyframes flow {
+  to {
+    background-position:
+      0 0,
+      -200% 0;
+  }
+}
+
+#picker[data-tier='rare'] #picker-heading {
+  color: var(--gold);
+}
+
+#picker[data-tier='legendary'] #picker-heading {
+  background: linear-gradient(90deg, #c874ff, #2ce8f5, #fee761, #f77622) text;
+  color: transparent;
+}
+
+.reroll {
+  margin-top: 16px;
+  padding: 10px 16px;
+  background: var(--panel);
+  font-weight: 600;
+  animation: hold 500ms;
+}
+
+.reroll:hover {
+  background: var(--line);
+}
+
+.reroll .key {
+  margin-left: 8px;
+}
+
 /* 2차 직업, 보스, 보물 카드 */
 .card.advanced {
   border-color: var(--gold);
@@ -603,6 +769,15 @@ a:focus-visible {
     0 0, 16px 0, 16px 8px, 14px 8px, 14px 12px, 12px 12px, 12px 14px, 10px 14px, 10px 16px, 6px 16px,
     6px 14px, 4px 14px, 4px 12px, 2px 12px, 2px 8px, 0 8px
   );
+}
+
+/* 언 적 */
+.card-diagram .ice {
+  background: #8be9fd;
+}
+
+.card-diagram .star {
+  background: linear-gradient(135deg, #c874ff, #2ce8f5, #fee761);
 }
 
 .card-diagram .heart {
@@ -724,6 +899,7 @@ a:focus-visible {
       'enemies enemies' auto
       'map map' minmax(0, 1fr)
       'growth growth' auto
+      'blessings blessings' auto
       'legend legend' auto
       'hero pad' auto
       'minimap pad' auto / minmax(0, 1fr) auto;
@@ -792,9 +968,21 @@ a:focus-visible {
     white-space: normal;
   }
 
-  /* 긴 설명을 뒤로 보내서, 짧은 것끼리 한 줄에 둔다. */
-  #growth {
-    order: 1;
+  #blessings {
+    position: static;
+    grid-area: blessings;
+    flex-flow: row wrap;
+    gap: 3px;
+  }
+
+  #blessings li {
+    width: 20px;
+    height: 20px;
+    border-width: 1px;
+  }
+
+  #blessings .sprite {
+    --scale: 1;
   }
 
   /* 하트를 맨 아랫줄로 보내서 이름과 공격력을 한 줄에 둔다. */
@@ -826,11 +1014,6 @@ a:focus-visible {
   .record > :not(#mute),
   .hero .stat:has(#hp),
   #enemy-pips {
-    display: none;
-  }
-
-  /* 전직한 뒤에는 익숙해진 아이템 설명 대신 직업 설명을 보여 준다. */
-  .growth:has(#promotion-pips[hidden]) + .legend {
     display: none;
   }
 
@@ -940,8 +1123,9 @@ a:focus-visible {
     grid-template:
       'area map hero' auto
       'enemies map growth' auto
-      'legend map pad' 1fr
-      'minimap map pad' auto
+      'legend map pad' auto
+      'blessings map pad' auto
+      'minimap map pad' minmax(40px, 1fr)
       'record map pad' auto / 172px minmax(0, 1fr) 172px;
     gap: 6px 12px;
     padding: 8px 12px;
@@ -967,6 +1151,15 @@ a:focus-visible {
 
   .bar > .record {
     justify-self: start;
+  }
+
+  /* 축복이 여러 줄이 되면 미니맵이 남은 높이에 맞춰 작아진다. */
+  #minimap {
+    align-self: stretch;
+    height: 100%;
+    object-fit: contain;
+    object-position: left bottom;
+    background: none;
   }
 
   #picker-cards {
@@ -997,11 +1190,45 @@ a:focus-visible {
   }
 }
 
-/* 가로로 든 휴대폰에서 높이가 모자라면 설명을 빼서 버튼 자리를 남긴다. */
+/* 가로로 든 휴대폰에서는 글에 이미 있는 그림을 빼서, 세 장이 화면 너비에 들어가게 한다. */
+@media (max-height: 499px) and (orientation: landscape) {
+  #picker-note,
+  #picker-cards .card-diagram {
+    display: none;
+  }
+
+  #picker-cards {
+    gap: 8px;
+  }
+
+  #picker-cards .card {
+    flex: 1 1 0;
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 0 8px;
+    min-width: 0;
+    padding-right: 8px;
+  }
+
+  #picker-cards .card-banner .sprite {
+    --scale: 2;
+  }
+
+  #picker-cards .card-title {
+    font-size: 16px;
+  }
+}
+
+/* 높이가 더 모자라면 설명을 빼서 버튼 자리를 남긴다. */
 @media (max-height: 339px) and (orientation: landscape) {
   .legend,
-  #promotion-pips[hidden] + #growth {
+  #next-level {
     display: none;
+  }
+}
+
+@media (max-width: 359px) {
+  #picker-cards .card-diagram {
+    zoom: 0.5;
   }
 }
 
@@ -1033,7 +1260,7 @@ a:focus-visible {
   }
 }
 
-@media (pointer: coarse) and (max-height: 299px) {
+@media (pointer: coarse) and (max-height: 339px) {
   #touch-pad {
     --size: 48px;
   }

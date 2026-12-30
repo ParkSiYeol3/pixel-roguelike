@@ -41,6 +41,18 @@ describe('keyToAction', () => {
     expect(press('Digit1', {}, [])).toBeNull()
   })
 
+  it('축복 셋 다음의 4번 키로 다시 뽑는다', () => {
+    const blessings: Action[] = [
+      { type: 'takeBlessing', blessing: 'strength' },
+      { type: 'takeBlessing', blessing: 'rest' },
+      { type: 'takeBlessing', blessing: 'herbs' },
+      { type: 'reroll' },
+    ]
+
+    expect(press('Digit3', {}, blessings)).toEqual(blessings[2])
+    expect(press('Digit4', {}, blessings)).toEqual({ type: 'reroll' })
+  })
+
   it('쓰지 않는 키, 누르고 있는 반복 입력, 단축키는 무시한다', () => {
     expect(press('KeyQ')).toBeNull()
     expect(press('KeyW', { repeat: true })).toBeNull()

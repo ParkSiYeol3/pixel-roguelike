@@ -15,7 +15,8 @@ export type Enemy = Actor & {
   /** 지역 안에서 겹치지 않는 번호. 화면에서 같은 적을 이어서 움직일 때 쓴다. */
   readonly id: number
   readonly kind: EnemyKind
-  /** 외눈 거인이나 보스가 쉴 차례인지 */
+  readonly maxHp: number
+  /** 다음 차례를 쉬는지. 외눈 거인과 보스는 행동한 뒤에 쉬고, 서리의 축복에 맞은 적도 쉰다. */
   readonly isResting: boolean
   /** 보스가 다음 차례에 하겠다고 보여 준 공격. 없으면 null이다. */
   readonly aim: Aim | null
@@ -24,5 +25,17 @@ export type Enemy = Actor & {
 }
 
 export function createEnemy(id: number, kind: EnemyKind, areaNumber: number, { x, y }: Position): Enemy {
-  return { id, kind, x, y, ...enemyStats(areaNumber, kind), isResting: false, aim: null, hasSummoned: false }
+  const { hp, attack } = enemyStats(areaNumber, kind)
+  return {
+    id,
+    kind,
+    x,
+    y,
+    hp,
+    maxHp: hp,
+    attack,
+    isResting: false,
+    aim: null,
+    hasSummoned: false,
+  }
 }
