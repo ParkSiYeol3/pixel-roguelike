@@ -24,10 +24,12 @@
       <section class="panel area">
         <span id="area-number" class="label"></span>
         <h1 id="area-name"></h1>
+        <span id="boss-distance" class="label"></span>
       </section>
       <section class="panel enemies">
         <span class="label">남은 적 <b id="enemy-count"></b></span>
         <span id="enemy-pips" class="pips" aria-hidden="true"></span>
+        <span id="boss" hidden><b id="boss-name"></b><i id="boss-hp" aria-hidden="true"></i></span>
         <span id="goal"></span>
       </section>
       <section class="panel record">
@@ -45,6 +47,7 @@
         <span id="hearts" class="hearts" aria-hidden="true"></span>
         <span class="stat"><span class="label">체력</span> <b id="hp"></b></span>
         <span class="stat"><span class="label">공격력</span> <b id="attack"></b></span>
+        <span id="treasures" role="img" hidden></span>
       </section>
       <section class="panel growth">
         <span id="growth-label" class="label"></span>
@@ -67,14 +70,14 @@
       </div>
     </footer>
 
-    <div id="job-picker" class="overlay" role="dialog" aria-labelledby="job-heading" hidden>
-      <h2 id="job-heading">전직할 무기를 고르세요</h2>
-      <p>한 번 고르면 이번 판에서는 바꿀 수 없습니다.</p>
-      <div id="job-cards"></div>
+    <div id="picker" class="overlay" role="dialog" aria-labelledby="picker-heading" hidden>
+      <h2 id="picker-heading"></h2>
+      <p id="picker-note"></p>
+      <div id="picker-cards"></div>
     </div>
 
     <div id="encounter" class="overlay" role="dialog" aria-labelledby="encounter-heading" hidden>
-      <h2 id="encounter-heading">새로운 적</h2>
+      <h2 id="encounter-heading"></h2>
       <p class="touch-only">카드를 누르면 계속합니다.</p>
       <div id="encounter-card"></div>
     </div>

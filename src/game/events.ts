@@ -1,7 +1,9 @@
 import type { Item } from './area'
+import type { Aim } from './boss'
 import type { EnemyKind } from './enemy'
 import type { Job } from './job'
 import type { Direction, Position } from './map'
+import type { Treasure } from './treasure'
 
 /**
  * 한 번의 행동으로 일어난 일. 일어난 순서대로 GameState.events에 담긴다.
@@ -21,7 +23,18 @@ export type GameEvent =
       readonly kind: EnemyKind
       readonly damage: number
     }
+  /** 보스가 다음 턴에 공격할 칸을 보여 준다. */
+  | { readonly type: 'bossAim' }
+  /** 보스가 보여 준 칸을 공격한다. 플레이어가 맞으면 enemyAttack이 이어진다. */
+  | (Aim & { readonly type: 'bossStrike' })
+  /** 체력이 절반 아래로 내려간 보스가 부하를 부른다. cells는 부하가 나타난 칸이다. */
+  | { readonly type: 'bossSummon'; readonly cells: readonly Position[] }
+  /** 보스가 지나가거나 공격해서 벽이 부서진다. */
+  | { readonly type: 'breakWalls'; readonly cells: readonly Position[] }
   | { readonly type: 'takeItem'; readonly kind: Item['kind'] }
+  | { readonly type: 'takeTreasure'; readonly treasure: Treasure }
+  /** 부활의 지팡이로 되살아난다. */
+  | { readonly type: 'revive' }
   | { readonly type: 'heal'; readonly amount: number }
   | { readonly type: 'clear' }
   | { readonly type: 'enterArea' }

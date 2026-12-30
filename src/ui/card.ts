@@ -11,7 +11,7 @@ export type CardContent = {
   readonly diagram: readonly string[]
   readonly text: string
   readonly keyLabel: string
-  /** 2차 직업처럼 한 단계 높은 카드는 테두리를 금색으로 한다. */
+  /** 2차 직업, 보스, 보물처럼 한 단계 높은 카드는 테두리를 금색으로 한다. */
   readonly isAdvanced?: boolean
 }
 
@@ -25,9 +25,10 @@ const CELLS: Partial<Record<string, string>> = {
   '#': 'shield',
   h: 'heart',
   '-': 'heart lost',
+  '+': 'heart gained',
 }
 
-/** 깃발 모양 카드. 직업 선택과 새 적 소개에 함께 쓴다. 카드 전체가 버튼이다. */
+/** 깃발 모양 카드. 직업과 보물을 고를 때, 새 적을 소개할 때 함께 쓴다. 카드 전체가 버튼이다. */
 export function createCard(content: CardContent, onClick: () => void): HTMLButtonElement {
   const card = document.createElement('button')
   card.type = 'button'

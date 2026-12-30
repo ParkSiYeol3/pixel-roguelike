@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FIRST_JOBS, type Job } from '../game/job'
+import type { Action } from '../game/state'
 import { isConfirmKey, isMuteKey, isRestartKey, keyToAction } from './keyToAction'
 
 const keyInput = (code: string, options = {}) => ({
@@ -10,7 +10,7 @@ const keyInput = (code: string, options = {}) => ({
   metaKey: false,
   ...options,
 })
-const press = (code: string, options = {}, choices: readonly Job[] = []) =>
+const press = (code: string, options = {}, choices: readonly Action[] = []) =>
   keyToAction(keyInput(code, options), choices)
 
 describe('keyToAction', () => {
@@ -27,17 +27,18 @@ describe('keyToAction', () => {
     expect(press(code)).toEqual({ type: 'move', direction })
   })
 
-  it('숫자 키는 지금 고를 수 있는 직업을 순서대로 고른다', () => {
-    const pick = (code: string, choices: readonly Job[]) => press(code, {}, choices)
+  it('숫자 키는 지금 고를 수 있는 카드를 순서대로 고른다', () => {
+    const jobs: Action[] = [
+      { type: 'promote', job: 'paladin' },
+      { type: 'promote', job: 'guardian' },
+    ]
+    const treasures: Action[] = [{ type: 'takeTreasure', treasure: 'staff' }]
 
-    expect(['Digit1', 'Digit2', 'Digit3'].map((code) => pick(code, FIRST_JOBS))).toEqual([
-      { type: 'promote', job: 'knight' },
-      { type: 'promote', job: 'lancer' },
-      { type: 'promote', job: 'warrior' },
-    ])
-    expect(pick('Digit2', ['paladin', 'guardian'])).toEqual({ type: 'promote', job: 'guardian' })
-    expect(pick('Digit3', ['paladin', 'guardian'])).toBeNull()
-    expect(pick('Digit1', [])).toBeNull()
+    expect(press('Digit1', {}, jobs)).toEqual(jobs[0])
+    expect(press('Digit2', {}, jobs)).toEqual(jobs[1])
+    expect(press('Digit3', {}, jobs)).toBeNull()
+    expect(press('Digit1', {}, treasures)).toEqual(treasures[0])
+    expect(press('Digit1', {}, [])).toBeNull()
   })
 
   it('쓰지 않는 키, 누르고 있는 반복 입력, 단축키는 무시한다', () => {

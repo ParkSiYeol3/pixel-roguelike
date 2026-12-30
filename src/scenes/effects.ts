@@ -1,4 +1,5 @@
 import type Phaser from 'phaser'
+import type { BossSkill } from '../game/boss'
 import type { Direction, Position } from '../game/map'
 import { addGlow } from './glow'
 import type { Particles, Spray } from './particles'
@@ -12,6 +13,14 @@ export const EFFECT_COLORS = {
   gold: 0xfee761,
   blue: 0x2ce8f5,
   smoke: 0xc0cbdc,
+  purple: 0xc874ff,
+}
+
+const BOSS_COLORS: Record<BossSkill, number> = {
+  bolt: EFFECT_COLORS.purple,
+  web: EFFECT_COLORS.white,
+  slam: EFFECT_COLORS.red,
+  charge: 0xf77622,
 }
 
 /** 화면 흔들림이나 번쩍임이 불편한 사람을 위한 시스템 설정을 따른다. */
@@ -128,6 +137,21 @@ export class Effects {
     if (isStrong) this.ring(from, color, 34)
   }
 
+  /** 보스의 공격. 맞는 칸마다 공격에 어울리는 모양이 나타난다. */
+  bossStrike(skill: BossSkill, boss: Position, cells: readonly Position[]) {
+    const color = BOSS_COLORS[skill]
+    if (skill === 'slam') {
+      const { x, y } = centerOf(boss)
+      this.crescent(x, y, -Math.PI / 2, Math.PI * 2, 26, 10, color)
+    }
+    for (const cell of cells) {
+      if (skill === 'bolt') this.lightning(cell, color)
+      if (skill === 'web') this.web(cell, color)
+      this.burst(cell, [color, EFFECT_COLORS.white, EFFECT_COLORS.smoke], 6, 70)
+    }
+    this.shake(0.012)
+  }
+
   /** 맞은 칸에 남는 빗금과 불꽃 */
   hit(cell: Position, color: number, isStrong: boolean) {
     const { x, y } = centerOf(cell)
@@ -179,17 +203,18 @@ export class Effects {
     })
   }
 
-  /** 쓰러진 적의 그림이 조각나서 바닥에 흩어진다. */
-  shatter(cell: Position, tile: TileImage) {
-    this.ring(cell, EFFECT_COLORS.smoke, 18)
+  /** 쓰러진 적의 그림이 조각나서 바닥에 흩어진다. scale은 그림을 몇 배로 그렸는지다. */
+  shatter(cell: Position, tile: TileImage, scale = 1) {
+    this.ring(cell, EFFECT_COLORS.smoke, 18 * scale)
     if (isCalm()) return
-    const [left, top] = [cell.x * TILE_SIZE, cell.y * TILE_SIZE]
+    const { x: center, y: middle } = centerOf(cell)
     for (const { x, y, color } of this.piecesOf(tile)) {
-      const aside = x - TILE_SIZE / 2
+      const aside = (x - TILE_SIZE / 2) * scale
       this.particles.add({
-        x: left + x,
-        y: top + TILE_SIZE - 2 + Math.random() * 3,
-        height: TILE_SIZE - y,
+        x: center + aside,
+        y: middle + TILE_SIZE / 2 - 2 + Math.random() * 3,
+        height: (TILE_SIZE - y) * scale,
+        size: 2 * scale,
         speedX: aside * 6 + Math.random() * 30 - 15,
         speedY: Math.random() * 24 - 12,
         speedUp: 40 + Math.random() * 70,
@@ -355,6 +380,41 @@ export class Effects {
     })
   }
 
+  /** 하늘에서 칸으로 떨어지는 번개 */
+  private lightning(cell: Position, color: number) {
+    if (isCalm()) return
+    const { x, y } = centerOf(cell)
+    const joints = 5
+    const points = Array.from({ length: joints + 1 }, (_, i) => ({
+      x: i === joints ? x : x + Math.random() * 14 - 7,
+      y: y + 5 - (joints - i) * 18,
+    }))
+    this.draw(280, 0, (shapes, progress) => {
+      drawLine(shapes.lineStyle(4, color, 1 - progress), points)
+      drawLine(shapes.lineStyle(1.5, EFFECT_COLORS.white, 1 - progress), points)
+    })
+  }
+
+  /** 칸을 덮는 거미줄 */
+  private web(cell: Position, color: number) {
+    const { x, y } = centerOf(cell)
+    const spokes = Array.from({ length: 8 }, (_, i) => (i / 8) * Math.PI * 2)
+    this.draw(520, 0, (shapes, progress) => {
+      const reach = 10 * easeOut(Math.min(1, progress * 3))
+      const pointsAt = (share: number) =>
+        spokes.map((angle) => ({
+          x: x + Math.cos(angle) * reach * share,
+          y: y + Math.sin(angle) * reach * share,
+        }))
+      shapes.lineStyle(1, color, 1 - progress)
+      pointsAt(1).forEach((end) => shapes.lineBetween(x, y, end.x, end.y))
+      for (const share of [0.45, 0.85]) {
+        const points = pointsAt(share)
+        drawLine(shapes, [...points, points[0]!])
+      }
+    })
+  }
+
   /** 잠깐 번지는 빛 */
   private glow(cell: Position, color: number, radius: number) {
     const { x, y } = centerOf(cell)
@@ -424,6 +484,13 @@ export class Effects {
 }
 
 const easeOut = (progress: number) => 1 - (1 - progress) ** 3
+
+/** 점들을 차례로 잇는 선 */
+function drawLine(shapes: Phaser.GameObjects.Graphics, points: readonly { x: number; y: number }[]) {
+  shapes.beginPath()
+  points.forEach(({ x, y }) => shapes.lineTo(x, y))
+  shapes.strokePath()
+}
 
 /** 아래를 가리키는 화살표의 줄마다의 너비. 마지막 줄이 끝이고, 끝이 (0, 0)에 온다. */
 const ARROW_ROWS = [8, 8, 8, 8, 8, 20, 18, 16, 14, 12, 10, 8, 6, 4, 2]

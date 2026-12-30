@@ -5,6 +5,7 @@ import { createBanner, createBlock } from './card'
 import { BEGINNER, JOB_INFO } from './jobInfo'
 import { enemyName, THEME_NAMES } from './names'
 import { createSprite } from './sprite'
+import { TREASURE_INFO } from './treasureInfo'
 
 const panel = document.querySelector<HTMLElement>('#game-over')!
 const holder = document.querySelector<HTMLElement>('#result-card')!
@@ -31,6 +32,13 @@ function createResultCard(state: GameState, previousBest: number): HTMLElement {
     createRow('잡은 적', `${kills}마리`),
     createRow('공격력', String(player.attack)),
   ]
+  if (player.treasures.length > 0) {
+    const row = createRow('보물', '')
+    row.lastElementChild!.append(
+      ...player.treasures.map((treasure) => createSprite(TREASURE_INFO[treasure].tile)),
+    )
+    rows.push(row)
+  }
   // 막아 낸 공격은 피해가 0이라, 마지막으로 다치게 한 적을 찾는다.
   const lastHit = events.findLast((event) => event.type === 'enemyAttack' && event.damage > 0)
   if (lastHit?.type === 'enemyAttack') {

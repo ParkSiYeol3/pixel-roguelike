@@ -25,6 +25,16 @@ const SOUNDS = {
   locate: { file: 'sfx_sounds_fanfare2', volume: 0.4 },
   extraTurn: { file: 'sfx_coin_double1', volume: 0.35 },
   confirm: { file: 'sfx_menu_select1', volume: 0.25 },
+  bossArea: { file: 'sfx_alarm_loop7', volume: 0.4 },
+  bossAim: { file: 'sfx_sounds_error10', volume: 0.35 },
+  bossStrike: { file: 'sfx_exp_short_hard1', volume: 0.45 },
+  bossSummon: { file: 'sfx_sounds_powerup16', volume: 0.3 },
+  bossDeath: { file: 'sfx_exp_medium7', volume: 0.5 },
+  breakWalls: { file: 'sfx_sounds_impact12', volume: 0.3 },
+  locked: { file: 'sfx_sounds_impact5', volume: 0.3 },
+  chest: { file: 'sfx_coin_cluster3', volume: 0.35 },
+  takeTreasure: { file: 'sfx_sounds_fanfare3', volume: 0.4 },
+  revive: { file: 'sfx_sounds_powerup9', volume: 0.3 },
 } satisfies Record<string, Sound>
 
 export type SoundName = keyof typeof SOUNDS
@@ -62,6 +72,8 @@ export function soundOf(event: GameEvent, job: Job | null): SoundName | null {
       return job ? WEAPON_SOUNDS[firstJobOf(job)] : 'punch'
     case 'enemyAttack':
       return event.damage > 0 ? 'playerHurt' : 'block'
+    case 'enemyDeath':
+      return event.kind === 'boss' ? 'bossDeath' : 'enemyDeath'
     case 'takeItem':
       return event.kind
     case 'enterArea':

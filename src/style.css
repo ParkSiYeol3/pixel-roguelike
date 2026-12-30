@@ -184,6 +184,21 @@ body[data-theme] #loading {
   color: var(--text);
 }
 
+/* 보스의 이름과 남은 체력 */
+#boss {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--red);
+}
+
+#boss-hp {
+  width: 128px;
+  height: 12px;
+  background: linear-gradient(var(--red), var(--red)) 0 / calc(var(--share) * 100%) no-repeat
+    var(--panel);
+}
+
 #best {
   color: var(--gold);
   font: inherit;
@@ -250,8 +265,12 @@ body[data-theme] #loading {
   color: var(--gold);
 }
 
+/* 최대 체력이 늘면 열 개씩 줄을 바꾼다. */
 .hearts {
+  flex-wrap: wrap;
   gap: 2px;
+  width: max-content;
+  max-width: 158px;
 }
 
 .hearts i {
@@ -274,8 +293,20 @@ body[data-theme] #loading {
   background: var(--red);
 }
 
+.hero > * {
+  flex: none;
+}
+
 .hero .sprite {
   --scale: 2;
+}
+
+#treasures {
+  display: flex;
+}
+
+#treasures .sprite + .sprite {
+  margin-left: -12px;
 }
 
 .legend {
@@ -300,8 +331,15 @@ body[data-theme] #loading {
   display: none;
 }
 
-/* 좁은 창에서는 자리가 모자라서, 전직해서 직업 설명이 길어지면 이미 익숙해진 아이템 설명을 숨긴다. */
-@media (max-width: 1279px) {
+/* 보물이 늘어서 자리가 모자라면 이미 익숙해진 아이템 설명을 숨긴다. */
+@media (max-width: 1511px) {
+  .hero:has(#treasures:not([hidden])) ~ .legend {
+    display: none;
+  }
+}
+
+/* 더 좁은 창에서는 전직해서 직업 설명이 길어지기만 해도 숨긴다. */
+@media (max-width: 1311px) {
   .growth:has(#promotion-pips[hidden]) + .legend {
     display: none;
   }
@@ -421,7 +459,7 @@ a:focus-visible {
   text-align: center;
 }
 
-#job-cards,
+#picker-cards,
 #encounter-card,
 #result-card {
   display: flex;
@@ -471,7 +509,23 @@ a:focus-visible {
   --look: #be4a2f;
 }
 
-/* 2차 직업 카드 */
+.card[data-look='boss'] {
+  --look: #a22633;
+}
+
+.card[data-look='elixir'] {
+  --look: #a22633;
+}
+
+.card[data-look='hammer'] {
+  --look: #5a6988;
+}
+
+.card[data-look='staff'] {
+  --look: #124e89;
+}
+
+/* 2차 직업, 보스, 보물 카드 */
 .card.advanced {
   border-color: var(--gold);
 }
@@ -557,6 +611,10 @@ a:focus-visible {
 
 .card-diagram .heart.lost {
   background: var(--panel);
+}
+
+.card-diagram .heart.gained {
+  background: var(--gold);
 }
 
 .card-text {
@@ -695,12 +753,30 @@ a:focus-visible {
     clip-path: none;
   }
 
+  /* 소리 버튼과 한 줄에 놓고, 오른쪽에 그 버튼의 자리를 비워 둔다. */
   .area {
-    grid-area: area;
+    grid-row: area;
+    grid-column: area-start / record-end;
+    padding-right: 64px;
   }
 
   .enemies {
     grid-area: enemies;
+  }
+
+  /* 보스의 체력이 한 줄을 다 쓴다. 할 일은 소개 카드와 잠긴 문으로도 알 수 있다. */
+  #boss {
+    flex: 1;
+  }
+
+  #boss-hp {
+    flex: 1;
+    width: auto;
+    min-width: 64px;
+  }
+
+  #boss:not([hidden]) + #goal {
+    display: none;
   }
 
   .record {
@@ -723,9 +799,19 @@ a:focus-visible {
 
   /* 하트를 맨 아랫줄로 보내서 이름과 공격력을 한 줄에 둔다. */
   .hearts {
-    flex-wrap: wrap;
+    flex: 0 1 auto;
     gap: 1px;
+    width: auto;
+    max-width: none;
     order: 1;
+  }
+
+  .hero #treasures .sprite {
+    --scale: 1;
+  }
+
+  #treasures .sprite + .sprite {
+    margin-left: -4px;
   }
 
   .legend {
@@ -765,12 +851,12 @@ a:focus-visible {
   }
 
   /* 깃발을 왼쪽에 세우고 카드를 낮게 만들어서, 세 장이 한 화면에 들어가게 한다. */
-  #job-cards {
+  #picker-cards {
     flex-direction: column;
     gap: 12px;
   }
 
-  #job-cards,
+  #picker-cards,
   #encounter-card,
   #result-card {
     justify-content: center;
@@ -793,6 +879,11 @@ a:focus-visible {
 
   .card > * {
     grid-column: 2 / -1;
+  }
+
+  /* 칸 그림이 높아도 제목과 부제목이 벌어지지 않게 한다. */
+  .card[data-look='boss'] {
+    grid-template-rows: auto 1fr auto;
   }
 
   .card-banner {
@@ -860,6 +951,15 @@ a:focus-visible {
     margin: -8px 0;
   }
 
+  .area {
+    padding-right: 0;
+  }
+
+  #boss:not([hidden]) + #goal {
+    display: inline;
+  }
+
+  .enemies,
   .legend,
   .growth {
     align-content: start;
@@ -869,7 +969,7 @@ a:focus-visible {
     justify-self: start;
   }
 
-  #job-cards {
+  #picker-cards {
     flex-direction: row;
   }
 

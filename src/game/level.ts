@@ -5,7 +5,7 @@ import { createPlayer, type GameState, type Player } from './state'
 
 /**
  * 글자로 그린 맵을 첫 지역의 게임 상태로 바꾼다.
- * #: 벽, .: 바닥, @: 플레이어, e: 기본 적, b: 박쥐, o: 외눈 거인, p: 물약, w: 숫돌, >: 출구(없으면 맵 밖에 둔다)
+ * #: 벽, .: 바닥, @: 플레이어, e: 기본 적, b: 박쥐, o: 외눈 거인, B: 보스, p: 물약, w: 숫돌, c: 상자, >: 출구(없으면 맵 밖에 둔다)
  * 테스트에서 작은 맵을 눈에 보이게 적을 때 쓴다.
  */
 export function parseLevel(rows: readonly string[]): GameState {
@@ -39,11 +39,17 @@ export function parseLevel(rows: readonly string[]): GameState {
         case 'o':
           addEnemy('ogre', x, y)
           return 'floor'
+        case 'B':
+          addEnemy('boss', x, y)
+          return 'floor'
         case 'p':
           items.push({ x, y, kind: 'potion' })
           return 'floor'
         case 'w':
           items.push({ x, y, kind: 'whetstone' })
+          return 'floor'
+        case 'c':
+          items.push({ x, y, kind: 'chest' })
           return 'floor'
         case '>':
           exit = { x, y }

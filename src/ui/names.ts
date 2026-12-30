@@ -6,6 +6,12 @@ export const THEME_NAMES: Record<Theme, string> = { cellar: '성 지하', forest
 /** 기본 적은 지역마다 생김새가 달라서 이름도 다르다. */
 const GRUNT_NAMES: Record<Theme, string> = { cellar: '유령', forest: '거미', cave: '슬라임' }
 
+export const BOSS_NAMES: Record<Theme, string> = {
+  cellar: '지하의 군주',
+  forest: '숲의 군주',
+  cave: '동굴의 군주',
+}
+
 export function enemyName(kind: EnemyKind, theme: Theme): string {
   switch (kind) {
     case 'grunt':
@@ -14,5 +20,7 @@ export function enemyName(kind: EnemyKind, theme: Theme): string {
       return '박쥐'
     case 'ogre':
       return '외눈 거인'
+    case 'boss':
+      return BOSS_NAMES[theme]
   }
 }

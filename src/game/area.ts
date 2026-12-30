@@ -1,4 +1,4 @@
-import { ENEMY_SIGHT, enemyKinds, POTION_COUNT } from './balance'
+import { BOSS_SIGHT, ENEMY_SIGHT, enemyKinds, POTION_COUNT } from './balance'
 import { createEnemy, type Enemy } from './enemy'
 import { distanceBetween, type GameMap, type Position } from './map'
 import { generateCave } from './maps/cave'
@@ -17,9 +17,13 @@ const GENERATORS: Record<Theme, (rng: Rng) => GameMap> = {
 }
 const THEMES = Object.keys(GENERATORS) as Theme[]
 
+/** 적끼리 떨어지는 거리(칸) */
+const ENEMY_GAP = 4
+
 export type Actor = Position & { readonly hp: number; readonly attack: number }
 
-export type Item = Position & { readonly kind: 'potion' | 'whetstone' }
+/** potion: 물약, whetstone: 숫돌, chest: 보스가 떨어뜨리는 상자 */
+export type Item = Position & { readonly kind: 'potion' | 'whetstone' | 'chest' }
 
 /** 플레이어가 지나가는 지역 하나 */
 export type Area = {
@@ -50,13 +54,23 @@ export function createArea(seed: number, areaNumber: number, previousTheme?: The
   const isFree = (cell: Position) => distanceBetween(cell, exit) > 0
 
   const kinds = enemyKinds(areaNumber)
-  const enemySpots = pickSpread(
-    rng,
-    // 시작하자마자 쫓아오지 않도록 떨어뜨려 놓는다.
-    cells.filter((cell) => isFree(cell) && cell.distance > ENEMY_SIGHT + 1),
-    kinds.length,
-    4,
-  )
+  const hasBoss = kinds.includes('boss')
+  const bossSpots = hasBoss ? [bossSpot(map, start, exit)] : []
+  const enemySpots = [
+    ...bossSpots,
+    ...pickSpread(
+      rng,
+      // 시작하자마자 쫓아오지 않도록 떨어뜨려 놓는다.
+      cells.filter(
+        (cell) =>
+          isFree(cell) &&
+          cell.distance > ENEMY_SIGHT + 1 &&
+          bossSpots.every((spot) => distanceBetween(spot, cell) >= ENEMY_GAP),
+      ),
+      kinds.length - bossSpots.length,
+      ENEMY_GAP,
+    ),
+  ]
   const itemSpots = pickSpread(
     rng,
     cells.filter((cell) => isFree(cell) && cell.distance > 3),
@@ -76,6 +90,21 @@ export function createArea(seed: number, areaNumber: number, previousTheme?: The
 
 function farthest(map: GameMap, from: Position): Position {
   const { x, y } = reachableFrom(map, from).at(-1)!
+  return { x, y }
+}
+
+/** 문 가까이에서 가장 트인 칸. 보스의 공격을 피할 자리가 있어야 한다. */
+function bossSpot(map: GameMap, start: Position, exit: Position): Position {
+  const floors = floorCells(map)
+  const openness = (cell: Position) =>
+    floors.filter(({ x, y }) => Math.max(Math.abs(x - cell.x), Math.abs(y - cell.y)) <= 2).length
+
+  const near = reachableFrom(map, exit)
+    // 보스는 벽을 부수고 오므로, 벽 너머로도 시작 위치와 떨어뜨려 놓는다.
+    .filter((cell) => cell.distance >= 3 && distanceBetween(cell, start) > BOSS_SIGHT + 2)
+    .slice(0, 40)
+  // 똑같이 트인 칸이 여럿이면 문에 가까운 칸을 고른다. 정렬해도 원래 순서가 유지된다.
+  const { x, y } = near.toSorted((a, b) => openness(b) - openness(a))[0]!
   return { x, y }
 }
 

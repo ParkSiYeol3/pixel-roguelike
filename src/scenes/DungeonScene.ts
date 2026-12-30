@@ -1,18 +1,21 @@
 import Phaser from 'phaser'
 import { enemyStats } from '../game/balance'
+import type { Aim } from '../game/boss'
 import type { Enemy } from '../game/enemy'
 import { isDoubled, type Job } from '../game/job'
 import {
   DIRECTIONS,
   distanceBetween,
+  isSamePosition,
   neighborAt,
   type Direction,
   type GameMap,
   type Position,
 } from '../game/map'
 import {
+  choicesOf,
+  isExitLocked,
   isGameOver,
-  promotionChoices,
   step,
   targetsToward,
   type Action,
@@ -25,9 +28,10 @@ import { loadFlag, saveFlag } from '../storage/flags'
 import { closeEncounter, isEncounterOpen, showNewEnemy } from '../ui/encounter'
 import { drawHud, drawMute } from '../ui/hud'
 import { BEGINNER, JOB_INFO } from '../ui/jobInfo'
-import { drawJobPicker } from '../ui/jobPicker'
 import { drawMinimap } from '../ui/minimap'
+import { drawPicker } from '../ui/picker'
 import { drawResult } from '../ui/result'
+import { TREASURE_INFO } from '../ui/treasureInfo'
 import { Ambience } from './ambience'
 import { EFFECT_COLORS, Effects, isCalm } from './effects'
 import { Figure } from './figure'
@@ -40,16 +44,22 @@ import { loadSounds, playSound, soundOf } from './sounds'
 import { strikeOf } from './strikes'
 import {
   enemyTile,
+  EXIT_BARS_TILE,
   EXIT_TILE,
   ITEM_TILES,
   MARKER_TILE,
   SHADOW_COLOR,
+  THEME_LOOKS,
   TILE_SIZE,
   type TileImage,
 } from './tiles'
 
 const SLIDE_MS = 100
 const LUNGE_MS = 60
+/** 보스는 다른 것보다 이만큼 크게 그린다. 자리는 똑같이 한 칸만 차지한다. */
+const BOSS_SCALE = 2
+const AIM_COLOR = 0xff0044
+const AIM_EDGE_COLOR = 0xffc2cf
 
 type Container = Phaser.GameObjects.Container
 
@@ -71,6 +81,8 @@ export class DungeonScene extends Phaser.Scene {
   private player!: Figure
   private readonly enemyFigures = new Map<number, Figure>()
   private itemFigures: Figure[] = []
+  /** 보스가 다음 턴에 공격할 칸의 표시. 없으면 null이다. */
+  private aimMark: Phaser.GameObjects.Graphics | null = null
   /** 마지막으로 옆으로 움직인 쪽. 무기를 그쪽 손에 든다. */
   private facesLeft = false
   /**
@@ -121,6 +133,7 @@ export class DungeonScene extends Phaser.Scene {
     this.ambience.update(now, delta)
     this.particles.update(delta)
     if (isCalm()) return
+    this.aimMark?.setAlpha(0.8 + Math.sin(now / 110) * 0.2)
     const figures = [this.player, ...this.enemyFigures.values(), ...this.itemFigures]
     figures.forEach((figure) => figure.update(now))
   }
@@ -152,7 +165,7 @@ export class DungeonScene extends Phaser.Scene {
       return
     }
 
-    const action = keyToAction(event, promotionChoices(this.state))
+    const action = keyToAction(event, choicesOf(this.state))
     if (action) this.play(action)
   }
 
@@ -161,7 +174,7 @@ export class DungeonScene extends Phaser.Scene {
 
     const before = this.state
     const next = step(before, action)
-    if (next === before) return
+    if (next === before) return this.showLockedExit(action)
 
     if (action.type === 'move' && (action.direction === 'left' || action.direction === 'right')) {
       this.facesLeft = action.direction === 'left'
@@ -173,15 +186,26 @@ export class DungeonScene extends Phaser.Scene {
     if (next.areaNumber !== before.areaNumber) this.startArea()
   }
 
+  /** 잠긴 문으로 나가려고 하면 잠겼다고 알려 준다. */
+  private showLockedExit(action: Action) {
+    const { player, exit } = this.state
+    if (action.type !== 'move' || !isExitLocked(this.state) || isGameOver(this.state)) return
+    if (!isSamePosition(neighborAt(player, action.direction), exit)) return
+    this.effects.text(exit, '잠김', EFFECT_COLORS.red)
+    playSound(this, 'locked')
+  }
+
   /** 처음 만나는 적이 있으면 먼저 소개하고, 카드를 모두 닫으면 주인공이 어디 있는지 알려 준다. */
   private startArea() {
-    if (showNewEnemy(this.state.enemies, () => this.dismissEncounter())) {
+    const { enemies, theme } = this.state
+    if (showNewEnemy(enemies, theme, () => this.dismissEncounter())) {
       playSound(this, 'card', 150)
       return
     }
     this.effects.locate(this.state.player)
     // 페이지를 연 직후에는 브라우저가 소리를 막는다. 그때 재생하면 첫 입력과 함께 뒤늦게 들린다.
-    if (!this.sound.locked) playSound(this, 'locate', 250)
+    if (this.sound.locked) return
+    playSound(this, isExitLocked(this.state) ? 'bossArea' : 'locate', 250)
   }
 
   private dismissEncounter() {
@@ -218,14 +242,15 @@ export class DungeonScene extends Phaser.Scene {
     this.player = this.addPlayer(player)
     // 아래쪽에 있는 것일수록 앞에 있는 것이라 나중에 그린다.
     this.thingLayer.sort('y')
+    this.showBoss(enemies.find(({ kind }) => kind === 'boss'))
 
     drawHud(state, updateBestArea(() => localStorage, areaNumber))
     drawMinimap(state)
-    drawJobPicker(state, (job) => this.play({ type: 'promote', job }))
+    drawPicker(state, (choice) => this.play(choice))
     drawResult(state, this.previousBest)
   }
 
-  /** 맵은 칸이 많아서, 지역이 바뀌거나 벽이 부서졌을 때만 다시 그린다. */
+  /** 맵은 칸이 많아서, 지역이 바뀌거나 보스가 벽을 부쉈을 때만 다시 그린다. */
   private showMap({ map, theme, areaNumber }: GameState) {
     if (this.paintedMap === map) return
 
@@ -240,6 +265,18 @@ export class DungeonScene extends Phaser.Scene {
     this.ambience.setArea(theme, this.lamps, map)
     this.paintedMap = map
     this.paintedArea = areaNumber
+  }
+
+  /** 보스는 커서 옆 칸까지 가리므로 맨 뒤에 그리고, 그 바로 위에 공격할 칸을 붉게 표시한다. */
+  private showBoss(boss: Enemy | undefined) {
+    this.aimMark = null
+    const figure = boss && this.enemyFigures.get(boss.id)
+    if (!figure) return
+
+    this.thingLayer.sendToBack(figure.sprite)
+    if (!boss.aim) return
+    this.aimMark = drawAim(this.add.graphics(), boss.aim)
+    this.thingLayer.addAt(this.aimMark, 1)
   }
 
   /** 자리가 바뀐 캐릭터를 원래 자리에서 새 자리로 미끄러지게 한다. 카메라도 주인공과 함께 움직인다. */
@@ -271,9 +308,10 @@ export class DungeonScene extends Phaser.Scene {
 
   /** 이번 턴에 일어난 일을 순서대로 효과와 소리로 보여 준다. */
   private showEvents() {
-    const { events, player, theme } = this.state
+    const { events, player, theme, enemies } = this.state
     const colors = EFFECT_COLORS
     const strike = strikeOf(player.job)
+    const boss = enemies.find(({ kind }) => kind === 'boss')
     const isStrongHit = (damage: number) => damage > player.attack
 
     for (const event of events) {
@@ -309,8 +347,31 @@ export class DungeonScene extends Phaser.Scene {
           this.effects.ring(player, colors.gold, 26)
           break
         case 'enemyDeath':
+          if (event.kind === 'boss') {
+            this.showBossDeath(event)
+            break
+          }
           this.effects.shatter(event, enemyTile(event.kind, theme))
           this.effects.shake(0.003)
+          break
+        case 'bossAim':
+          if (boss) this.effects.text({ x: boss.x, y: boss.y - 1 }, '!', colors.red, { isBig: true })
+          break
+        case 'bossStrike':
+          // 반격으로 쓰러졌으면 보스가 없다. 그때는 쓰러지는 모습만 보여 준다.
+          if (boss) this.effects.bossStrike(event.skill, boss, event.cells)
+          break
+        case 'bossSummon':
+          event.cells.forEach((cell) => {
+            this.effects.pillar(cell, colors.purple, 14)
+            this.effects.burst(cell, [colors.purple, colors.white], 14, 80)
+          })
+          break
+        case 'breakWalls':
+          event.cells.forEach((cell) => {
+            this.effects.burst(cell, THEME_LOOKS[theme].debris, 16, 90)
+          })
+          this.effects.shake(0.007)
           break
         case 'enemyAttack': {
           const attacker = this.state.enemies.find(({ id }) => id === event.id)
@@ -332,6 +393,26 @@ export class DungeonScene extends Phaser.Scene {
           this.effects.text(player, `+${event.amount}`, colors.green, { delay: 150 })
           this.effects.rise(player, [colors.green, 0xa7f070, colors.white], 8 + event.amount * 3)
           this.effects.pillar(player, colors.green, 8 + event.amount * 3)
+          break
+        case 'takeTreasure':
+          this.effects.rays(player, colors.gold)
+          this.effects.pillar(player, colors.gold, 26)
+          this.effects.ring(player, colors.gold, 60)
+          this.effects.burst(player, [colors.gold, colors.white, 0xfeae34], 40, 110)
+          this.effects.text(
+            { x: player.x, y: player.y - 0.8 },
+            TREASURE_INFO[event.treasure].name,
+            colors.gold,
+          )
+          break
+        case 'revive':
+          this.effects.flash(colors.gold)
+          this.effects.rays(player, colors.gold)
+          this.effects.pillar(player, colors.white, 26)
+          this.effects.rise(player, [colors.gold, colors.white], 30)
+          this.effects.text({ x: player.x, y: player.y - 0.8 }, '되살아남', colors.gold, {
+            delay: 200,
+          })
           break
         case 'takeItem':
           if (event.kind === 'whetstone') {
@@ -375,6 +456,19 @@ export class DungeonScene extends Phaser.Scene {
     }
   }
 
+  /** 보스는 크게 부서지고, 떨어진 상자를 빛기둥으로 알려 준다. */
+  private showBossDeath(cell: Position) {
+    const { gold, white, red } = EFFECT_COLORS
+    this.effects.flash(white)
+    this.effects.shatter(cell, enemyTile('boss', this.state.theme), BOSS_SCALE)
+    this.effects.rays(cell, gold)
+    this.effects.ring(cell, red, 60)
+    this.effects.ring(cell, gold, 90, 120)
+    this.effects.burst(cell, [red, gold, white], 40, 140)
+    this.effects.pillar(cell, gold, 20, 250)
+    this.effects.shake(0.02)
+  }
+
   /** 때리는 쪽으로 살짝 튀어나갔다가 돌아온다. */
   private lunge(figure: Figure | undefined, from: Position, to: Position, delay = 0) {
     this.tweens.add({
@@ -395,6 +489,14 @@ export class DungeonScene extends Phaser.Scene {
   }
 
   private addExit(cell: Position) {
+    if (isExitLocked(this.state)) {
+      this.addThing(cell, [
+        addGlow(this, 8, 8, EFFECT_COLORS.red, 24, 0.5),
+        this.tile(EXIT_TILE).setTint(0x8b9bb4),
+        this.tile(EXIT_BARS_TILE),
+      ])
+      return
+    }
     // 지역의 적을 모두 잡으면 문이 더 밝게 빛나서, 이제 나갈 차례라는 것을 알려 준다.
     const isCleared = this.state.enemies.length === 0
     this.addThing(cell, [
@@ -428,26 +530,33 @@ export class DungeonScene extends Phaser.Scene {
 
   private addEnemy(enemy: Enemy, isReachable: boolean): Figure {
     const { id, kind, hp, isResting } = enemy
-    const figure = this.addFigure(enemy, enemyTile(kind, this.state.theme), id * 2)
+    const scale = kind === 'boss' ? BOSS_SCALE : 1
+    const figure = this.addFigure(enemy, enemyTile(kind, this.state.theme), id * 2, scale)
     // 바닥에 표시한 것처럼 보이게 몸보다 먼저 그린다.
     if (isReachable) figure.sprite.addAt(this.tile(MARKER_TILE).setTint(EFFECT_COLORS.red), 0)
 
-    // 1이라도 남아 있으면 보이게 올림한다.
-    const barWidth = Math.ceil((12 * hp) / enemyStats(this.state.areaNumber, kind).hp)
     // 맨 윗줄의 머리 위는 화면 위쪽 막대에 가려질 수 있어서 발밑에 둔다.
     const bar = this.add.graphics({ y: enemy.y > 1 ? -7 : 13 })
-    bar.fillStyle(SHADOW_COLOR).fillRect(1, 0, 14, 4)
-    bar.fillStyle(EFFECT_COLORS.red).fillRect(2, 1, barWidth, 2)
+    // 보스의 체력은 화면 위쪽 막대에 크게 나온다.
+    if (kind !== 'boss') {
+      // 1이라도 남아 있으면 보이게 올림한다.
+      const barWidth = Math.ceil((12 * hp) / enemyStats(this.state.areaNumber, kind).hp)
+      bar.fillStyle(SHADOW_COLOR).fillRect(1, 0, 14, 4)
+      bar.fillStyle(EFFECT_COLORS.red).fillRect(2, 1, barWidth, 2)
+    }
     if (isResting) drawRestMark(bar)
     figure.sprite.add(bar)
     return figure
   }
 
   /** 칸 위에 서 있는 것. 발밑에 그림자가 있고, 몸은 그림자와 따로 움직인다. */
-  private addFigure(cell: Position, tile: TileImage, breath: number): Figure {
+  private addFigure(cell: Position, tile: TileImage, breath: number, scale = 1): Figure {
+    // 크게 그리면 칸의 가운데에서 사방으로 이만큼씩 커진다.
+    const extra = (TILE_SIZE * (scale - 1)) / 2
     const shadow = this.add.graphics()
-    shadow.fillStyle(SHADOW_COLOR, 0.4).fillEllipse(8, 14, 14, 6)
-    const body = this.add.container(0, 0, [this.tile(tile)])
+    shadow.fillStyle(SHADOW_COLOR, 0.4).fillEllipse(8, 14 + extra, 14 * scale, 6 * scale)
+    const image = this.tile(tile).setScale(scale).setPosition(-extra, -extra)
+    const body = this.add.container(0, 0, [image])
     return new Figure(this.addThing(cell, [shadow, body]), body, breath)
   }
 
@@ -461,6 +570,16 @@ export class DungeonScene extends Phaser.Scene {
   private tile({ sheet, frame }: TileImage): Phaser.GameObjects.Image {
     return this.make.image({ key: sheet, frame, origin: 0 }, false)
   }
+}
+
+/** 공격할 칸마다 붉은 네모를 그린다. 바닥이 붉은 지역에서도 보이게 테두리를 밝게 한다. */
+function drawAim(shapes: Phaser.GameObjects.Graphics, { cells }: Aim) {
+  for (const cell of cells) {
+    const [x, y] = [cell.x * TILE_SIZE, cell.y * TILE_SIZE]
+    shapes.fillStyle(AIM_COLOR, 0.55).fillRect(x + 1, y + 1, 14, 14)
+    shapes.lineStyle(1, AIM_EDGE_COLOR, 0.9).strokeRect(x + 1.5, y + 1.5, 13, 13)
+  }
+  return shapes
 }
 
 /** 쉬고 있다는 뜻으로 체력 막대의 오른쪽 끝에 z를 그린다. */
