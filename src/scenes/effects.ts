@@ -26,41 +26,26 @@ const centerOf = ({ x, y }: Position) => ({
  * 게임 상태와 상관없어서, 재생되는 동안에도 다음 행동을 할 수 있다.
  */
 export class Effects {
-  private locator: Phaser.GameObjects.GameObject[] = []
+  private locator: Phaser.GameObjects.Graphics | null = null
 
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly layer: Phaser.GameObjects.Container,
   ) {}
 
-  /** 주인공이 어디 있는지 알려 준다. 네모가 좁혀 들어오고, unlocate를 부를 때까지 화살표가 남는다. */
+  /** 주인공이 어디 있는지 알려 준다. unlocate를 부를 때까지 화살표가 남는다. */
   locate(cell: Position) {
     this.unlocate()
     const { x, y } = centerOf(cell)
-    const frame = this.scene.add.graphics({ x, y })
-    const drawFrame = (size: number) =>
-      frame
-        .clear()
-        .lineStyle(2, EFFECT_COLORS.blue)
-        .strokeRect(-size / 2, -size / 2, size, size)
-    drawFrame(FRAME_SIZE)
-
     // 맨 윗줄은 위쪽 막대에 가려지므로, 맵 위쪽에서 시작하면 아래에서 위를 가리킨다.
     const side = cell.y > 2 ? -1 : 1
     const arrow = drawArrow(this.scene.add.graphics()).setPosition(x, y + side * 14)
     arrow.scaleY = -side
 
-    this.locator = [frame, arrow]
-    this.layer.add(this.locator)
+    this.locator = arrow
+    this.layer.add(arrow)
     if (isCalm()) return
 
-    this.scene.tweens.addCounter({
-      from: FRAME_SIZE * 12,
-      to: FRAME_SIZE,
-      ease: 'Cubic.easeOut',
-      duration: 500,
-      onUpdate: (tween) => frame.active && drawFrame(tween.getValue() ?? FRAME_SIZE),
-    })
     this.scene.tweens.add({
       targets: arrow,
       y: arrow.y + side * 5,
@@ -72,9 +57,10 @@ export class Effects {
   }
 
   unlocate() {
+    if (!this.locator) return
     this.scene.tweens.killTweensOf(this.locator)
-    this.locator.forEach((part) => part.destroy())
-    this.locator = []
+    this.locator.destroy()
+    this.locator = null
   }
 
   /** 캐릭터 위로 떠오르는 글자 */
@@ -157,8 +143,6 @@ export class Effects {
 
 /** 아래를 가리키는 화살표의 줄마다의 너비. 마지막 줄이 끝이고, 끝이 (0, 0)에 온다. */
 const ARROW_ROWS = [8, 8, 8, 8, 8, 20, 18, 16, 14, 12, 10, 8, 6, 4, 2]
-/** 주인공을 둘러싸는 네모의 크기 */
-const FRAME_SIZE = 20
 
 function drawArrow(shapes: Phaser.GameObjects.Graphics): Phaser.GameObjects.Graphics {
   const drawRows = (color: number, border: number) => {
