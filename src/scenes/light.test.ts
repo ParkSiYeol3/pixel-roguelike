@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { newGame } from '../game/state'
-import type { GameMap } from '../game/map'
-import { createLight, findLamps, isFace } from './light'
+import { breakWalls, type GameMap } from '../game/map'
+import { createLight, findLamps, isFace, keepLamps } from './light'
 
 /** #은 벽, .은 바닥 */
 function parseMap(...rows: string[]): GameMap {
@@ -37,6 +37,17 @@ describe('findLamps', () => {
       const { map, theme } = newGame(seed)
       expect(findLamps(map, theme).length).toBeGreaterThan(0)
     }
+  })
+})
+
+describe('keepLamps', () => {
+  it('벽이 부서지면 그 벽에 걸린 불빛만 사라지고, 햇빛은 그대로다', () => {
+    const torches = findLamps(room, 'cellar')
+    const broken = breakWalls(room, [torches[0]!])
+    expect(keepLamps(broken, torches)).toEqual(torches.slice(1))
+
+    const suns = findLamps(room, 'forest')
+    expect(keepLamps(breakWalls(room, suns), suns)).toEqual(suns)
   })
 })
 

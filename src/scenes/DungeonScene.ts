@@ -33,7 +33,7 @@ import { EFFECT_COLORS, Effects, isCalm } from './effects'
 import { Figure } from './figure'
 import { WORLD_HEIGHT, WORLD_WIDTH } from './fitView'
 import { addGlow } from './glow'
-import { findLamps } from './light'
+import { findLamps, keepLamps, type Lamp } from './light'
 import { paintMap } from './paintMap'
 import { Particles } from './particles'
 import { loadSounds, playSound, soundOf } from './sounds'
@@ -59,6 +59,8 @@ export class DungeonScene extends Phaser.Scene {
   /** 이번 판을 시작하기 전의 최고 기록. 결과 화면에서 새 기록인지 알려 줄 때 쓴다. */
   private previousBest = 0
   private paintedMap: GameMap | null = null
+  private paintedArea = 0
+  private lamps: readonly Lamp[] = []
   private mapLayer!: Container
   /** 턴마다 바뀌는 것(출구, 아이템, 적, 플레이어) */
   private thingLayer!: Container
@@ -90,6 +92,7 @@ export class DungeonScene extends Phaser.Scene {
   /** 처음 열 때와 다시 시작할 때(scene.restart) 불린다. */
   create() {
     this.paintedMap = null
+    this.paintedArea = 0
     this.facesLeft = false
     // 먼저 만든 것이 아래에 깔린다.
     this.mapLayer = this.add.container()
@@ -191,17 +194,8 @@ export class DungeonScene extends Phaser.Scene {
   /** 상태를 보고 처음부터 다시 그린다. 그래서 죽은 적이나 주운 아이템을 따로 지우지 않아도 된다. */
   private showState(state: GameState) {
     this.state = state
-    const { map, theme, player, enemies, items, exit, areaNumber } = state
-
-    // 맵은 칸이 많고 지역이 바뀔 때만 달라지므로 따로 그린다.
-    if (this.paintedMap !== map) {
-      const lamps = findLamps(map, theme)
-      paintMap(this.mapLayer, map, theme, lamps)
-      this.effectLayer.removeAll(true)
-      this.particles.clear()
-      this.ambience.setArea(theme, lamps, map)
-      this.paintedMap = map
-    }
+    const { player, enemies, items, exit, areaNumber } = state
+    this.showMap(state)
 
     this.tweens.killTweensOf([...this.thingLayer.list, this.focus])
     this.focus.x = player.x * TILE_SIZE
@@ -229,6 +223,23 @@ export class DungeonScene extends Phaser.Scene {
     drawMinimap(state)
     drawJobPicker(state, (job) => this.play({ type: 'promote', job }))
     drawResult(state, this.previousBest)
+  }
+
+  /** 맵은 칸이 많아서, 지역이 바뀌거나 벽이 부서졌을 때만 다시 그린다. */
+  private showMap({ map, theme, areaNumber }: GameState) {
+    if (this.paintedMap === map) return
+
+    if (this.paintedArea === areaNumber) {
+      this.lamps = keepLamps(map, this.lamps)
+    } else {
+      this.lamps = findLamps(map, theme)
+      this.effectLayer.removeAll(true)
+      this.particles.clear()
+    }
+    paintMap(this.mapLayer, map, theme, this.lamps)
+    this.ambience.setArea(theme, this.lamps, map)
+    this.paintedMap = map
+    this.paintedArea = areaNumber
   }
 
   /** 자리가 바뀐 캐릭터를 원래 자리에서 새 자리로 미끄러지게 한다. 카메라도 주인공과 함께 움직인다. */

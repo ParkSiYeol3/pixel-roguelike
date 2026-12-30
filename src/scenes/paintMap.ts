@@ -23,7 +23,7 @@ const EDGE = 2
 const SHADOW_STEPS = [0.34, 0.22, 0.1]
 const SHADOW_STEP = 2
 
-/** 지역의 바닥과 벽을 container에 그린다. 지역이 바뀔 때만 부른다. */
+/** 지역의 바닥과 벽을 container에 그린다. 지역이 바뀌거나 벽이 부서졌을 때만 부른다. */
 export function paintMap(
   container: Phaser.GameObjects.Container,
   map: GameMap,
@@ -59,9 +59,10 @@ export function paintMap(
     row.forEach((tile, x) => {
       const cell = { x, y }
 
-      if (tile === 'floor') {
+      if (tile !== 'wall') {
         const isShaded = look.shadedFloor && isFace(map, neighborAt(cell, 'up'))
-        addLitTile(cell, isShaded ? look.shadedFloor : pick(look.floors, cell))
+        if (tile === 'rubble') look.rubble.forEach((layer) => addLitTile(cell, layer))
+        else addLitTile(cell, isShaded ? look.shadedFloor : pick(look.floors, cell))
         if (wall.kind === 'trees') paintTreeShadow(shadows, map, cell)
         else paintWallShadow(shadows, map, cell)
         return

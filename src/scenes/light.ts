@@ -56,6 +56,11 @@ export function findLamps(map: GameMap, theme: Theme): readonly Lamp[] {
   return lamps
 }
 
+/** 벽에 걸린 불빛은 그 벽이 부서지면 사라진다. */
+export function keepLamps(map: GameMap, lamps: readonly Lamp[]): readonly Lamp[] {
+  return lamps.filter((lamp) => lamp.kind === 'sun' || !isWalkable(map, lamp))
+}
+
 /**
  * 칸의 네 모서리마다 색을 구한다. 이웃한 칸끼리 모서리의 색이 같아서, 밝기가 끊기지 않고 이어진다.
  * 돌려주는 함수의 x, y는 칸이 아니라 모서리의 자리다. 칸의 왼쪽 위 모서리는 칸과 번호가 같다.

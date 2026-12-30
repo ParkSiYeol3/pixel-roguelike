@@ -32,6 +32,8 @@ type ThemeLook = {
   /** 벽 바로 아래 바닥. 그늘진 그림을 쓴다. */
   readonly shadedFloor?: TileImage
   readonly wall: StoneWall | TreeWall
+  /** 벽이 부서진 자리. 아래에 깔리는 그림부터 들어 있다. */
+  readonly rubble: readonly TileImage[]
   /** 기본 적은 규칙이 같고 생김새만 지역마다 다르다. */
   readonly grunt: TileImage
 }
@@ -48,6 +50,7 @@ export const THEME_LOOKS: Record<Theme, ThemeLook> = {
       top: 0x262b44,
       edge: 0x8b9bb4,
     },
+    rubble: [dungeon(42)],
     grunt: dungeon(121),
   },
   forest: {
@@ -57,6 +60,7 @@ export const THEME_LOOKS: Record<Theme, ThemeLook> = {
       trees: [town(4), town(5), town(5), town(16), town(28)],
       ground: 0x3e8948,
     },
+    rubble: [town(1), town(106)],
     grunt: dungeon(122),
   },
   cave: {
@@ -68,6 +72,7 @@ export const THEME_LOOKS: Record<Theme, ThemeLook> = {
       top: 0x2b1b2e,
       edge: 0x6b4a5e,
     },
+    rubble: [dungeon(24)],
     grunt: dungeon(108),
   },
 }
