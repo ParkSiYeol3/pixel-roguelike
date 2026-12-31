@@ -506,6 +506,108 @@ body[data-theme] #loading {
   }
 }
 
+/* 제목 화면. 가운데의 횃불만 밝고, 뒤에 비치는 던전은 가장자리로 갈수록 어둡다. */
+#title {
+  --logo: 72px;
+  --lit: 8;
+  gap: 16px;
+  background: radial-gradient(circle at 50% 34%, rgb(24 20 37 / 78%), rgb(24 20 37 / 96%) 60%);
+}
+
+body:has(#title:not([hidden])) :is(.bar, #blessings, #minimap) {
+  visibility: hidden;
+}
+
+.title-figure {
+  position: relative;
+  display: flex;
+}
+
+/* 기사 뒤에서 흔들리는 횃불 빛 */
+.title-figure::before {
+  content: '';
+  position: absolute;
+  inset: -70%;
+  background: radial-gradient(closest-side, rgb(254 174 52 / 45%), rgb(247 118 34 / 16%) 55%, transparent);
+  animation: flicker 1.8s steps(4) infinite alternate;
+}
+
+/* 발밑의 그림자 */
+.title-figure::after {
+  content: '';
+  position: absolute;
+  inset: auto 12% -4%;
+  height: 14%;
+  border-radius: 50%;
+  background: rgb(24 20 37 / 60%);
+}
+
+.title-figure .sprite {
+  --scale: var(--lit);
+  position: relative;
+  z-index: 1;
+}
+
+.title-figure .sprite + .sprite {
+  margin-left: calc(var(--lit) * -7px);
+}
+
+@keyframes flicker {
+  from {
+    opacity: 0.7;
+    scale: 0.94;
+  }
+}
+
+/* 글자를 강철과 금처럼 위에서 아래로 어두워지게 칠하고, 아래쪽에 두께를 준다. */
+.overlay #title-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 calc(var(--logo) / 3);
+  font: var(--logo) / 1 'Galmuri11', system-ui, sans-serif;
+  text-transform: uppercase;
+  filter: drop-shadow(0 calc(var(--logo) / 12) 0 #3a4466) drop-shadow(0 calc(var(--logo) / 12) 0 var(--ink));
+}
+
+#title-heading span {
+  background: linear-gradient(#fff 45%, #c0cbdc 45% 65%, #8b9bb4 65%);
+  background-clip: text;
+  color: transparent;
+}
+
+#title-heading span + span {
+  background-image: linear-gradient(#fee761 45%, #feae34 45% 65%, #f77622 65%);
+}
+
+.overlay .title-story {
+  margin-top: 8px;
+  color: var(--text);
+  font-size: 16px;
+}
+
+#start {
+  margin-top: 8px;
+  padding: 12px 24px;
+  background: var(--gold);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+#start .key {
+  margin-left: 8px;
+  background: var(--ink);
+}
+
+#title-knight {
+  margin-right: 8px;
+  color: var(--gold);
+}
+
+.overlay .label {
+  color: var(--muted);
+}
+
 #danger,
 #flash {
   position: fixed;
@@ -878,6 +980,7 @@ a:focus-visible {
   }
 
   .overlay .card,
+  .title-figure::before,
   body[data-danger] #danger {
     animation: none;
   }
@@ -1218,6 +1321,15 @@ a:focus-visible {
   }
 }
 
+/* 낮은 화면에서는 기사와 제목을 줄여서 버튼까지 한 화면에 들어가게 한다. */
+@media (max-height: 499px) {
+  #title {
+    --logo: 36px;
+    --lit: 4;
+    gap: 6px;
+  }
+}
+
 /* 높이가 더 모자라면 설명을 빼서 버튼 자리를 남긴다. */
 @media (max-height: 339px) and (orientation: landscape) {
   .legend,
@@ -1247,6 +1359,10 @@ a:focus-visible {
 
   .touch-only {
     display: block;
+  }
+
+  .key-only {
+    display: none;
   }
 
   /* 글자는 그대로 두고 눌리는 자리만 넓힌다. */

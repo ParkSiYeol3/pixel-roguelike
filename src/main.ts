@@ -20,6 +20,7 @@ function startNewGame(): GameState {
 }
 
 const scene = new DungeonScene(startNewGame)
+document.querySelector('#start')!.addEventListener('click', () => scene.begin())
 document.querySelector('#restart')!.addEventListener('click', () => scene.restartIfOver())
 document.querySelector<HTMLElement>('#mute')!.addEventListener('click', (event) => {
   scene.toggleMute()

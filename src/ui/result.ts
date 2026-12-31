@@ -6,17 +6,21 @@ import { enemyTile } from '../scenes/tiles'
 import { BLESSING_INFO } from './blessingInfo'
 import { createBanner, createBlock } from './card'
 import { BEGINNER, JOB_INFO } from './jobInfo'
-import { enemyName, THEME_NAMES } from './names'
+import { enemyName, knightName, THEME_NAMES } from './names'
 import { createSprite } from './sprite'
 import { TREASURE_INFO } from './treasureInfo'
 
 const panel = document.querySelector<HTMLElement>('#game-over')!
+const heading = document.querySelector<HTMLElement>('#game-over-heading')!
 const holder = document.querySelector<HTMLElement>('#result-card')!
 
 /** 쓰러지면 이번 판의 기록을 직업 카드와 같은 모양으로 보여 준다. previousBest는 이 판을 시작하기 전의 최고 기록이다. */
-export function drawResult(state: GameState, previousBest: number) {
+export function drawResult(state: GameState, previousBest: number, knightNumber: number) {
   panel.hidden = !isGameOver(state)
-  if (!panel.hidden) holder.replaceChildren(createResultCard(state, previousBest))
+  if (panel.hidden) return
+
+  heading.textContent = `${knightName(knightNumber)}가 쓰러졌습니다`
+  holder.replaceChildren(createResultCard(state, previousBest))
 }
 
 function createResultCard(state: GameState, previousBest: number): HTMLElement {
@@ -74,7 +78,7 @@ function createResultCard(state: GameState, previousBest: number): HTMLElement {
   return card
 }
 
-/** 모험가에서 지금 직업까지 걸어온 길 */
+/** 견습 기사에서 지금 직업까지 걸어온 길 */
 function createRoute(job: Job | null): HTMLElement {
   const jobs = job ? [...new Set([firstJobOf(job), job])] : []
   const steps = [BEGINNER, ...jobs.map((step) => JOB_INFO[step])]

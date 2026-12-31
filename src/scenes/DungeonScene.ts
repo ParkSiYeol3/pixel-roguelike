@@ -27,6 +27,7 @@ import {
 } from '../game/state'
 import { isConfirmKey, isMuteKey, isRestartKey, keyToAction } from '../input/keyToAction'
 import { loadBestArea, updateBestArea } from '../storage/bestArea'
+import { loadCount, saveCount } from '../storage/count'
 import { loadFlag, saveFlag } from '../storage/flags'
 import { closeEncounter, isEncounterOpen, showNewEnemy } from '../ui/encounter'
 import { drawHud, drawMute } from '../ui/hud'
@@ -35,6 +36,7 @@ import { BEGINNER, JOB_INFO } from '../ui/jobInfo'
 import { drawMinimap } from '../ui/minimap'
 import { drawPicker } from '../ui/picker'
 import { drawResult } from '../ui/result'
+import { closeTitle, isTitleOpen, showTitle } from '../ui/title'
 import { TREASURE_INFO } from '../ui/treasureInfo'
 import { Ambience } from './ambience'
 import { EFFECT_COLORS, Effects, isCalm } from './effects'
@@ -81,6 +83,8 @@ export class DungeonScene extends Phaser.Scene {
   private state!: GameState
   /** 이번 판을 시작하기 전의 최고 기록. 결과 화면에서 새 기록인지 알려 줄 때 쓴다. */
   private previousBest = 0
+  /** 이번 판이 몇 번째 기사인지. 아직 한 판도 시작하지 않았으면 0이다. */
+  private knightNumber = 0
   private paintedMap: GameMap | null = null
   private paintedArea = 0
   private lamps: readonly Lamp[] = []
@@ -134,8 +138,13 @@ export class DungeonScene extends Phaser.Scene {
       .startFollow(this.focus, true, 1, 1, -TILE_SIZE / 2, -TILE_SIZE / 2)
     this.setMuted(loadFlag(() => localStorage, 'muted'))
     this.previousBest = loadBestArea(() => localStorage)
+    // 페이지를 열었을 때만 제목 화면을 보여 주고, 다시 시작할 때는 바로 던전으로 들어간다.
+    const isOpening = this.knightNumber === 0
+    // 저장소가 막혀 있으면 이번에 연 페이지에서 쓰러진 수만 센다.
+    this.knightNumber = Math.max(this.knightNumber, loadCount(() => localStorage, 'fallen')) + 1
     this.showState(this.startNewGame())
-    this.startArea()
+    if (isOpening) showTitle(this.knightNumber, this.previousBest)
+    else this.startArea()
     loadSounds(this)
 
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => this.handleKey(event))
@@ -149,6 +158,15 @@ export class DungeonScene extends Phaser.Scene {
     this.aimMark?.setAlpha(0.8 + Math.sin(now / 110) * 0.2)
     const figures = [this.player, ...this.enemyFigures.values(), ...this.itemFigures]
     figures.forEach((figure) => figure.update(now))
+  }
+
+  /** 제목 화면을 닫고 첫 지역을 시작한다. */
+  begin() {
+    if (!isTitleOpen()) return
+    closeTitle()
+    this.effects.fadeIn()
+    playSound(this, 'confirm')
+    this.startArea()
   }
 
   restartIfOver() {
@@ -171,6 +189,11 @@ export class DungeonScene extends Phaser.Scene {
   }
 
   private handleKey(event: KeyboardEvent) {
+    if (isTitleOpen()) {
+      // 잘못 누를 일이 없는 화면이라, 움직이는 키를 눌러도 시작한다.
+      if (isConfirmKey(event) || keyToAction(event, [])) this.begin()
+      return
+    }
     if (isMuteKey(event)) return this.toggleMute()
     if (isRestartKey(event)) return this.restartIfOver()
     if (isEncounterOpen()) {
@@ -183,7 +206,7 @@ export class DungeonScene extends Phaser.Scene {
   }
 
   private play(action: Action) {
-    if (isEncounterOpen()) return
+    if (isTitleOpen() || isEncounterOpen()) return
 
     const before = this.state
     const next = step(before, action)
@@ -226,8 +249,6 @@ export class DungeonScene extends Phaser.Scene {
       return
     }
     this.effects.locate(this.state.player)
-    // 페이지를 연 직후에는 브라우저가 소리를 막는다. 그때 재생하면 첫 입력과 함께 뒤늦게 들린다.
-    if (this.sound.locked) return
     playSound(this, isExitLocked(this.state) ? 'bossArea' : 'locate', 250)
   }
 
@@ -270,7 +291,7 @@ export class DungeonScene extends Phaser.Scene {
     drawHud(state, updateBestArea(() => localStorage, areaNumber))
     drawMinimap(state)
     drawPicker(state, (choice) => this.play(choice))
-    drawResult(state, this.previousBest)
+    drawResult(state, this.previousBest, this.knightNumber)
   }
 
   /** 맵은 칸이 많아서, 지역이 바뀌거나 보스가 벽을 부쉈을 때만 다시 그린다. */
@@ -544,6 +565,7 @@ export class DungeonScene extends Phaser.Scene {
           this.effects.fadeIn()
           break
         case 'gameOver':
+          saveCount(() => localStorage, 'fallen', this.knightNumber)
           this.effects.flash(colors.red)
           this.effects.shatter(player, this.bodyTile(player.job))
           this.player.sprite.setAlpha(0.3)

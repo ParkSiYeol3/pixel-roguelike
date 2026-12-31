@@ -4,10 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#181425" />
-    <title>픽셀 로그라이크</title>
+    <title>Still Knight</title>
     <meta
       name="description"
-      content="무기를 골라 전직하며 지하, 숲, 동굴을 지나는 턴제 로그라이크. 휴대폰과 컴퓨터의 브라우저에서 할 수 있다."
+      content="밤이 멈춘 성에서, 기사가 움직일 때만 시간이 흐르는 턴제 로그라이크. 휴대폰과 컴퓨터의 브라우저에서 할 수 있다."
     />
     <link rel="icon" href="/icon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -69,6 +69,19 @@
         <button type="button" data-direction="down" aria-label="아래"></button>
       </div>
     </footer>
+
+    <div id="title" class="overlay" role="dialog" aria-labelledby="title-heading" hidden>
+      <div class="title-figure" aria-hidden="true">
+        <i class="sprite" style="--column: 0; --row: 8"></i>
+        <i class="sprite" style="--column: 10; --row: 8"></i>
+      </div>
+      <h2 id="title-heading"><span>Still</span> <span>Knight</span></h2>
+      <p class="title-story">밤이 멈춘 성.<br />기사가 움직일 때만 시간이 흐른다.</p>
+      <button id="start" type="button">시작 <kbd class="key">Enter</kbd></button>
+      <p class="title-record"><b id="title-knight"></b> <span id="title-best"></span></p>
+      <p class="key-only label">방향키나 WASD로 움직이고, 적이 있는 쪽으로 누르면 공격합니다.</p>
+      <p class="touch-only label">방향 버튼으로 움직이고, 적이 있는 쪽으로 누르면 공격합니다.</p>
+    </div>
 
     <div id="picker" class="overlay" role="dialog" aria-labelledby="picker-heading" hidden>
       <h2 id="picker-heading"></h2>
