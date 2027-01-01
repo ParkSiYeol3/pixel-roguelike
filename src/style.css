@@ -327,7 +327,7 @@ body[data-theme] #loading {
   height: 32px;
   background: linear-gradient(var(--ink), var(--ink)) padding-box, var(--tier-fill) border-box;
   border: 2px solid transparent;
-  --tier-fill: linear-gradient(var(--tier), var(--tier));
+  --tier-fill: linear-gradient(var(--tier, var(--line)), var(--tier, var(--line)));
 }
 
 #blessings li {
@@ -338,7 +338,7 @@ body[data-theme] #loading {
   --tier-fill: var(--tier);
 }
 
-#blessings .sprite {
+:is(#blessings, .owned) .sprite {
   --scale: 1.5;
 }
 
@@ -350,15 +350,11 @@ body[data-theme] #loading {
   box-shadow: 0 0 0 2px var(--gold);
 }
 
-#blessings .count,
-.owned {
-  font: var(--pixel);
-}
-
-#blessings .count {
+.count {
   position: absolute;
   right: -2px;
   bottom: -4px;
+  font: var(--pixel);
   text-shadow:
     1px 0 var(--ink),
     -1px 0 var(--ink),
@@ -954,9 +950,14 @@ a:focus-visible {
   align-items: center;
   justify-content: space-between;
   align-self: stretch;
+  gap: 12px;
   min-height: 28px;
   margin: 0 20px;
   border-top: 2px solid var(--panel);
+}
+
+.result-rows {
+  align-self: stretch;
 }
 
 .result-row span {
@@ -968,6 +969,98 @@ a:focus-visible {
 .result-row .highlight {
   color: var(--gold);
   font-weight: 600;
+}
+
+/* 이번 판에 얻은 보물과 축복. 그림을 누르면 아래에 설명이 나온다. */
+.loot {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: 8px;
+  margin: 0 20px;
+  padding-top: 8px;
+  border-top: 2px solid var(--panel);
+  text-align: start;
+}
+
+/* 가장 흔한 휴대폰의 너비에서 한 줄에 일곱 개가 들어간다. */
+.loot-icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.owned {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+
+.owned[aria-pressed='true'] {
+  outline: 2px solid var(--text);
+}
+
+/* 설명을 모두 한자리에 겹쳐 두고 고른 것만 보여 준다. 설명의 길이가 달라도 카드의 높이가 바뀌지 않는다. */
+.loot-details {
+  display: grid;
+  padding: 8px 12px;
+  background: var(--panel);
+}
+
+.loot-detail {
+  display: flex;
+  flex-direction: column;
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+
+.loot-detail.chosen {
+  visibility: visible;
+}
+
+.loot-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.loot-kind {
+  padding: 0 6px;
+  background: var(--tier, var(--line));
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.loot-summary {
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.loot-rule {
+  color: #c0cbdc;
+}
+
+/* 컴퓨터에서는 기록 옆에 보물과 축복을 두어서, 많이 모아도 카드가 창보다 높아지지 않게 한다. */
+@media (min-width: 1100px) and (pointer: fine) {
+  .card.with-loot {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    justify-items: center;
+    width: 600px;
+  }
+
+  .card.with-loot > :not(.result-rows, .loot) {
+    grid-column: 1 / -1;
+  }
+
+  .with-loot > :is(.result-rows, .loot) {
+    justify-self: stretch;
+  }
+
+  .with-loot .loot {
+    margin-left: 0;
+  }
 }
 
 #restart {
@@ -1227,7 +1320,8 @@ a:focus-visible {
     justify-content: space-between;
   }
 
-  .result-row {
+  .result-row,
+  .loot {
     margin: 0;
   }
 }
@@ -1290,12 +1384,22 @@ a:focus-visible {
     grid-column: 2;
   }
 
-  .route {
-    grid-row: 3 / span 3;
+  .result-rows {
+    grid-area: 1 / 3 / span 3;
   }
 
-  .result-row {
-    grid-column: 3;
+  /* 보물과 축복이 있으면 기록을 왼쪽으로 옮기고, 넓은 오른쪽에 둔다. */
+  .card.with-loot {
+    max-width: 760px;
+  }
+
+  .with-loot .result-rows {
+    grid-area: 4 / 2;
+  }
+
+  .with-loot .loot {
+    grid-area: 1 / 3 / span 4;
+    border-top: 0;
   }
 
   #restart {
@@ -1338,6 +1442,17 @@ a:focus-visible {
     --logo: 36px;
     --lit: 4;
     gap: 6px;
+  }
+}
+
+/* 낮은 화면에서는 지나온 직업을 빼서, 보물과 축복의 설명까지 한 화면에 들어가게 한다. */
+@media (max-height: 649px) {
+  .with-loot .route {
+    display: none;
+  }
+
+  #restart {
+    margin-top: 0;
   }
 }
 

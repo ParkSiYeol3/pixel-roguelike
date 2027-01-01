@@ -1,14 +1,12 @@
-import { countOf, tierOf } from '../game/blessing'
 import { levelOf } from '../game/growth'
 import { firstJobOf, isFirstJob, powerOf, type Job } from '../game/job'
 import { isGameOver, type GameState } from '../game/state'
 import { enemyTile } from '../scenes/tiles'
-import { BLESSING_INFO } from './blessingInfo'
 import { createBanner, createBlock } from './card'
 import { BEGINNER, JOB_INFO } from './jobInfo'
+import { createLoot } from './loot'
 import { enemyName, knightName, THEME_NAMES } from './names'
 import { createSprite } from './sprite'
-import { TREASURE_INFO } from './treasureInfo'
 
 const panel = document.querySelector<HTMLElement>('#game-over')!
 const heading = document.querySelector<HTMLElement>('#game-over-heading')!
@@ -39,27 +37,6 @@ function createResultCard(state: GameState, previousBest: number): HTMLElement {
     createRow('잡은 적', `${kills}마리 · 레벨 ${levelOf(kills)}`),
     createRow('공격력', String(powerOf(player))),
   ]
-  if (player.treasures.length > 0) {
-    const row = createRow('보물', '')
-    row.lastElementChild!.append(
-      ...player.treasures.map((treasure) => createSprite(TREASURE_INFO[treasure].tile)),
-    )
-    rows.push(row)
-  }
-  if (player.blessings.length > 0) {
-    const row = createRow('축복', '')
-    row.classList.add('blessings')
-    const owned = [...new Set(player.blessings)]
-    row.lastElementChild!.append(
-      ...owned.map((blessing) => {
-        const icon = createBlock('owned', countOf(player, blessing) > 1 ? String(countOf(player, blessing)) : '')
-        icon.dataset.tier = tierOf(blessing)
-        icon.prepend(createSprite(BLESSING_INFO[blessing].icon, 'blessings'))
-        return icon
-      }),
-    )
-    rows.push(row)
-  }
   // 막아 낸 공격은 피해가 0이라, 마지막으로 다치게 한 적을 찾는다.
   const lastHit = events.findLast((event) => event.type === 'enemyAttack' && event.damage > 0)
   if (lastHit?.type === 'enemyAttack') {
@@ -68,13 +45,20 @@ function createResultCard(state: GameState, previousBest: number): HTMLElement {
     rows.push(row)
   }
 
+  const records = createBlock('result-rows')
+  records.append(...rows)
+
   card.append(
     createBanner(info.weaponTile === null ? [info.bodyTile] : [info.bodyTile, info.weaponTile]),
     createBlock('card-title', info.name),
     createBlock('card-subtitle', info.weapon),
     createRoute(job),
-    ...rows,
+    records,
   )
+  if (player.treasures.length + player.blessings.length > 0) {
+    card.classList.add('with-loot')
+    card.append(createLoot(player))
+  }
   return card
 }
 
