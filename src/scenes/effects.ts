@@ -1,10 +1,11 @@
 import type Phaser from 'phaser'
 import type { BossSkill } from '../game/boss'
+import type { Element } from '../game/element'
 import type { Direction, Position } from '../game/map'
 import { addGlow } from './glow'
 import type { Particles, Spray } from './particles'
 import { ANGLES, type Strike } from './strikes'
-import { HIT_TILE, SHADOW_COLOR, TILE_SIZE, type TileImage } from './tiles'
+import { elementTile, HIT_TILE, SHADOW_COLOR, TILE_SIZE, type TileImage } from './tiles'
 
 export const EFFECT_COLORS = {
   white: 0xffffff,
@@ -16,11 +17,13 @@ export const EFFECT_COLORS = {
   purple: 0xc874ff,
 }
 
-const BOSS_COLORS: Record<BossSkill, number> = {
-  bolt: EFFECT_COLORS.purple,
-  web: EFFECT_COLORS.white,
-  slam: EFFECT_COLORS.red,
-  charge: 0xf77622,
+export const ELEMENT_COLORS: Record<Element, number> = {
+  water: 0x3fa9ff,
+  fire: 0xf77622,
+  grass: 0x63c74d,
+  earth: 0xd9a066,
+  lightning: EFFECT_COLORS.gold,
+  air: 0xbdf3ff,
 }
 
 /** 화면 흔들림이나 번쩍임이 불편한 사람을 위한 시스템 설정을 따른다. */
@@ -32,6 +35,8 @@ const centerOf = ({ x, y }: Position) => ({
   x: x * TILE_SIZE + TILE_SIZE / 2,
   y: y * TILE_SIZE + TILE_SIZE / 2,
 })
+
+const ABSORB_MS = 220
 
 /** 바닥에 놓인 원은 비스듬히 내려다보면 납작해 보인다. */
 const FLATNESS = 0.55
@@ -82,7 +87,12 @@ export class Effects {
   }
 
   /** 캐릭터 위로 떠오르는 글자. isBig이면 두 배로 크게 띄운다. */
-  text(cell: Position, text: string, color: number, { delay = 0, isBig = false } = {}) {
+  text(
+    cell: Position,
+    text: string,
+    color: number,
+    { delay = 0, isBig = false, duration = 750 } = {},
+  ) {
     const { x, y } = centerOf(cell)
     const size = isBig ? 2 : 1
     // 크게 나타났다가 제 크기로 줄어들어서 때리는 느낌이 난다.
@@ -98,7 +108,7 @@ export class Effects {
       .setOrigin(0.5, 1)
       .setScale(startSize)
       .setVisible(delay === 0)
-    this.fadeOut(label, { y: label.y - 14, duration: 750, delay })
+    this.fadeOut(label, { y: label.y - 14, duration, delay })
     this.scene.tweens.add({
       targets: label,
       scale: size,
@@ -137,19 +147,49 @@ export class Effects {
     if (isStrong) this.ring(from, color, 34)
   }
 
-  /** 보스의 공격. 맞는 칸마다 공격에 어울리는 모양이 나타난다. */
-  bossStrike(skill: BossSkill, boss: Position, cells: readonly Position[]) {
-    const color = BOSS_COLORS[skill]
-    if (skill === 'slam') {
-      const { x, y } = centerOf(boss)
-      this.crescent(x, y, -Math.PI / 2, Math.PI * 2, 26, 10, color)
+  /** 보스의 공격. 맞는 칸마다 공격에 어울리는 모양이 보스의 속성 색으로 나타난다. */
+  bossStrike(skill: BossSkill, color: number, boss: Position, cells: readonly Position[]) {
+    const { x, y } = centerOf(boss)
+    const spin = (radius: number) =>
+      this.crescent(x, y, -Math.PI / 2, Math.PI * 2, radius, 10, color)
+    if (skill === 'slam') spin(26)
+    if (skill === 'eye') spin(42)
+    if (skill === 'gale') this.ring(boss, color, 48)
+    const last = cells.at(-1)
+    if (skill === 'vine' && last) {
+      const end = centerOf(last)
+      const length = Math.hypot(end.x - x, end.y - y)
+      this.lance(x, y, Math.atan2(end.y - y, end.x - x), length, 9, color)
     }
     for (const cell of cells) {
       if (skill === 'bolt') this.lightning(cell, color)
       if (skill === 'web') this.web(cell, color)
+      if (skill === 'flame') this.rise(cell, [color, EFFECT_COLORS.gold, EFFECT_COLORS.red], 10)
       this.burst(cell, [color, EFFECT_COLORS.white, EFFECT_COLORS.smoke], 6, 70)
     }
     this.shake(0.012)
+  }
+
+  /** 쓰러진 적에게서 속성이 날아와 무기에 스며든다. */
+  absorb(from: Position, to: Position, element: Element) {
+    const color = ELEMENT_COLORS[element]
+    const [start, end] = [centerOf(from), centerOf(to)]
+    const { sheet, frame } = elementTile(element)
+    const icon = this.scene.add.image(start.x, start.y, sheet, frame).setScale(2)
+    this.layer.add(icon)
+    this.scene.tweens.add({
+      targets: icon,
+      x: end.x,
+      y: end.y,
+      scale: 1,
+      ease: 'Sine.easeIn',
+      duration: ABSORB_MS,
+      onComplete: () => {
+        icon.destroy()
+        this.ring(to, color, 26)
+        this.burst(to, [color, EFFECT_COLORS.white], 12, 60)
+      },
+    })
   }
 
   /** 맞은 칸에 남는 빗금과 불꽃 */

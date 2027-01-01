@@ -1,11 +1,11 @@
 import { levelOf } from '../game/growth'
 import { firstJobOf, isFirstJob, powerOf, type Job } from '../game/job'
 import { isGameOver, type GameState } from '../game/state'
-import { enemyTile } from '../scenes/tiles'
 import { createBanner, createBlock } from './card'
 import { BEGINNER, JOB_INFO } from './jobInfo'
 import { createLoot } from './loot'
-import { enemyName, knightName, THEME_NAMES } from './names'
+import { createMonsterIcon, MONSTER_NAMES } from './monsterInfo'
+import { knightName, THEME_NAMES } from './names'
 import { createSprite } from './sprite'
 
 const panel = document.querySelector<HTMLElement>('#game-over')!
@@ -40,8 +40,8 @@ function createResultCard(state: GameState, previousBest: number): HTMLElement {
   // 막아 낸 공격은 피해가 0이라, 마지막으로 다치게 한 적을 찾는다.
   const lastHit = events.findLast((event) => event.type === 'enemyAttack' && event.damage > 0)
   if (lastHit?.type === 'enemyAttack') {
-    const row = createRow('마지막 상대', enemyName(lastHit.kind, theme))
-    row.lastElementChild!.prepend(createSprite(enemyTile(lastHit.kind, theme).frame))
+    const row = createRow('마지막 상대', MONSTER_NAMES[lastHit.monster])
+    row.lastElementChild!.prepend(createMonsterIcon(lastHit.monster))
     rows.push(row)
   }
 

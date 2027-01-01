@@ -106,7 +106,7 @@ export const BLESSING_INFO: Record<Blessing, BlessingInfo> = {
   frost: {
     name: '서리의 손길',
     summary: '처음 맞은 적이 얼어붙는다',
-    rule: '처음 맞고 살아남은 적은 얼어서 다음 턴을 쉰다. 군주도 언다.',
+    rule: '처음 맞고 살아남은 적은 얼어서 다음 턴을 쉰다. 보스도 언다.',
     icon: 10,
     diagram: ['@~.i'],
   },
@@ -120,7 +120,7 @@ export const BLESSING_INFO: Record<Blessing, BlessingInfo> = {
   reaper: {
     name: '사신의 낫',
     summary: '절반 남은 적은 바로 쓰러진다',
-    rule: '맞고 나서 체력이 절반 이하로 남은 적은 바로 쓰러진다. 군주에게는 통하지 않는다.',
+    rule: '맞고 나서 체력이 절반 이하로 남은 적은 바로 쓰러진다. 보스에게는 통하지 않는다.',
     icon: 12,
     diagram: ['hhhhh-----'],
   },

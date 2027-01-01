@@ -1,3 +1,5 @@
+import type { Element } from '../game/element'
+import { createElementIcon } from './monsterInfo'
 import { createSprite, type Sheet } from './sprite'
 
 export type CardContent = {
@@ -8,9 +10,11 @@ export type CardContent = {
   /** 적지 않으면 dungeon이다. */
   readonly sheet?: Sheet
   readonly title: string
+  /** 몬스터의 속성. 이름 앞에 그린다. */
+  readonly element?: Element
   readonly subtitle: string
   /** 규칙을 보여 주는 칸 그림. 글자의 뜻은 CELLS에 있다. */
-  readonly diagram: readonly string[]
+  readonly diagram?: readonly string[]
   readonly text: string
   readonly keyLabel: string
   /** 2차 직업, 보스, 보물처럼 한 단계 높은 카드는 테두리를 금색으로 한다. */
@@ -41,11 +45,14 @@ export function createCard(content: CardContent, onClick: () => void): HTMLButto
   card.classList.toggle('advanced', content.isAdvanced ?? false)
   card.addEventListener('click', onClick)
 
+  const title = createBlock('card-title', content.title)
+  if (content.element) title.prepend(createElementIcon(content.element))
+
   card.append(
     createBanner(content.tiles, content.sheet),
-    createBlock('card-title', content.title),
+    title,
     createBlock('card-subtitle', content.subtitle),
-    createDiagram(content.diagram),
+    ...(content.diagram ? [createDiagram(content.diagram)] : []),
     createBlock('card-text', content.text),
     createBlock('key', content.keyLabel),
   )

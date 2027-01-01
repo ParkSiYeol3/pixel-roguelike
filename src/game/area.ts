@@ -5,6 +5,7 @@ import { generateCave } from './maps/cave'
 import { generateCellar } from './maps/cellar'
 import { generateForest } from './maps/forest'
 import { floorCells, reachableFrom } from './maps/region'
+import { monsterAt } from './monster'
 import { createRng, randomInt, type Rng } from './rng'
 
 export type Theme = 'cellar' | 'forest' | 'cave'
@@ -83,9 +84,23 @@ export function createArea(seed: number, areaNumber: number, previousTheme?: The
     map,
     start,
     exit,
-    enemies: enemySpots.map((spot, i) => createEnemy(i, kinds[i]!, areaNumber, spot)),
+    enemies: placeEnemies(rng, theme, areaNumber, enemySpots),
     items: itemSpots.map((spot) => ({ ...spot, kind: 'potion' })),
   }
+}
+
+/** 자리마다 몬스터를 놓는다. 어느 속성이 몇 마리인지는 고르고, 어디에 있는지만 지역마다 다르다. */
+function placeEnemies(
+  rng: Rng,
+  theme: Theme,
+  areaNumber: number,
+  spots: readonly Position[],
+): readonly Enemy[] {
+  const kinds = enemyKinds(areaNumber)
+  const first = randomInt(rng, 0, 5)
+  return spots.map((spot, i) =>
+    createEnemy(i, monsterAt(theme, kinds[i]!, first + i), areaNumber, spot),
+  )
 }
 
 function farthest(map: GameMap, from: Position): Position {

@@ -1,21 +1,25 @@
 import { EXPLOSION_RANGE, STORM_RANGE } from './balance'
 import { hasBlessing } from './blessing'
+import { affinityOf, applyAffinity, type Element } from './element'
 import type { Enemy } from './enemy'
 import type { GameEvent } from './events'
 import { powerOf } from './job'
 import { distanceBetween, type Position } from './map'
 import { hurt, isAlive, type Player } from './state'
 
-/** 적의 체력을 깎고, 다쳤거나 쓰러진 일을 적어 둔다. */
+/** 적의 체력을 깎고, 다쳤거나 쓰러진 일을 적어 둔다. element는 공격의 속성이고, 적지 않으면 무기의 속성이다. */
 export function hurtEnemy(
   player: Player,
   enemy: Enemy,
-  damage: number,
+  baseDamage: number,
   events: GameEvent[],
+  element: Element | null = player.element,
 ): Enemy {
-  const { id, kind, x, y, maxHp } = enemy
+  const { id, kind, monster, x, y, maxHp } = enemy
+  const affinity = affinityOf(element, enemy.element)
+  const damage = applyAffinity(baseDamage, affinity)
   const wounded = hurt(enemy, damage)
-  // 사신의 축복은 군주에게는 통하지 않는다.
+  // 사신의 축복은 보스에게는 통하지 않는다.
   const isReaped =
     hasBlessing(player, 'reaper') && kind !== 'boss' && isAlive(wounded) && wounded.hp * 2 <= maxHp
   const isFrozen = hasBlessing(player, 'frost') && enemy.hp === maxHp && isAlive(wounded) && !isReaped
@@ -25,11 +29,21 @@ export function hurtEnemy(
     isResting: isFrozen || wounded.isResting,
   }
 
-  events.push({ type: 'enemyHurt', id, x, y, damage })
+  events.push({ type: 'enemyHurt', id, x, y, damage, affinity })
   if (isFrozen) events.push({ type: 'freeze', id, x, y })
   if (isReaped) events.push({ type: 'reap', x, y })
-  if (!isAlive(next)) events.push({ type: 'enemyDeath', kind, x, y })
+  if (!isAlive(next)) events.push({ type: 'enemyDeath', kind, monster, element: enemy.element, x, y })
   return next
+}
+
+/** 이번 턴에 마지막으로 쓰러진 적의 속성이 무기로 옮겨 온다. */
+export function absorbElement(player: Player, events: GameEvent[]): Player {
+  const fallen = events.findLast((event) => event.type === 'enemyDeath')
+  if (!fallen || fallen.element === player.element) return player
+
+  const { element, x, y } = fallen
+  events.push({ type: 'absorb', element, x, y })
+  return { ...player, element }
 }
 
 /** 폭풍의 축복: 공격한 적이 아닌 적 가운데 가장 가까운 하나에게 번개가 떨어진다. */
@@ -48,7 +62,7 @@ export function callStorm(
   if (!nearest) return enemies
 
   events.push({ type: 'storm', x: nearest.x, y: nearest.y })
-  const struck = hurtEnemy(player, nearest, powerOf(player), events)
+  const struck = hurtEnemy(player, nearest, powerOf(player), events, 'lightning')
   return enemies.map((enemy) => (enemy === nearest ? struck : enemy))
 }
 
@@ -67,7 +81,7 @@ export function explodeFallen(
     events.push({ type: 'explode', x: center.x, y: center.y })
     current.forEach((enemy, i) => {
       if (!isAlive(enemy) || !isInBlast(center, enemy)) return
-      const burnt = hurtEnemy(player, enemy, center.maxHp, events)
+      const burnt = hurtEnemy(player, enemy, center.maxHp, events, 'fire')
       current[i] = burnt
       if (!isAlive(burnt)) fallen.push(burnt)
     })

@@ -4,8 +4,11 @@ import {
   isBossArea,
 } from '../game/balance'
 import { countOf, tierOf } from '../game/blessing'
+import { affinityOf } from '../game/element'
+import type { Enemy } from '../game/enemy'
 import { isPromotionLevel, killsForLevel, levelOf } from '../game/growth'
 import { isDoubled, isFirstJob, isFocused, powerOf, type SecondJob } from '../game/job'
+import { distanceBetween } from '../game/map'
 import {
   blocksPerArea,
   clearHealOf,
@@ -15,15 +18,20 @@ import {
   type Player,
 } from '../game/state'
 import type { Treasure } from '../game/treasure'
+import { elementTile } from '../scenes/tiles'
 import { BLESSING_INFO, TIER_NAMES } from './blessingInfo'
 import { createBlock } from './card'
 import { BEGINNER, JOB_INFO } from './jobInfo'
-import { BOSS_NAMES, THEME_NAMES } from './names'
+import { AFFINITY_NAMES, createElementIcon, ELEMENT_NAMES, MONSTER_NAMES } from './monsterInfo'
+import { THEME_NAMES } from './names'
 import { createSprite, setSprite } from './sprite'
 import { TREASURE_INFO } from './treasureInfo'
+import { drawWheel } from './wheel'
 
 const DANGER_HP = 3
 const MAX_LEVEL_PIPS = 10
+/** 이 칸 수 안에 있는 적의 이름과 상성을 위쪽에 보여 준다. */
+const NEAR_RANGE = 4
 
 const find = (selector: string) => document.querySelector<HTMLElement>(selector)!
 
@@ -41,8 +49,8 @@ export function drawHud(state: GameState, bestArea: number) {
   find('#area-number').textContent = `${areaNumber}번째 지역`
   find('#area-name').textContent = THEME_NAMES[theme]
   find('#boss-distance').textContent = isBossArea(areaNumber)
-    ? '군주의 지역'
-    : `${BOSS_EVERY - (areaNumber % BOSS_EVERY)}지역 뒤 군주`
+    ? '보스 지역'
+    : `${BOSS_EVERY - (areaNumber % BOSS_EVERY)}지역 뒤 보스`
   find('#best').textContent = `${bestArea}번째 지역`
 
   find('#enemy-count').textContent = String(enemies.length)
@@ -50,6 +58,7 @@ export function drawHud(state: GameState, bestArea: number) {
   const enemyTotal = Math.max(enemies.length, enemyKinds(areaNumber).length)
   drawPips(find('#enemy-pips'), enemies.length, enemyTotal)
   drawBoss(state)
+  drawNear(state)
   find('#goal').textContent = goalOf(state)
 
   setSprite(find('#portrait'), bodyTile)
@@ -57,6 +66,8 @@ export function drawHud(state: GameState, bestArea: number) {
   drawPips(find('#hearts'), player.hp, player.maxHp)
   find('#hp').textContent = `${player.hp} / ${player.maxHp}`
   find('#attack').textContent = String(powerOf(player))
+  drawWeaponElement(player)
+  drawWheel(find('#wheel'), player.element)
   drawTreasures(player)
 
   drawLevel(kills)
@@ -70,15 +81,44 @@ export function drawHud(state: GameState, bestArea: number) {
 }
 
 /** 보스가 살아 있는 동안 이름과 남은 체력을 보여 준다. */
-function drawBoss({ theme, enemies }: GameState) {
+function drawBoss({ player, enemies }: GameState) {
   const boss = enemies.find(({ kind }) => kind === 'boss')
   find('#enemy-pips').hidden = boss !== undefined
   find('#boss').hidden = boss === undefined
   if (!boss) return
 
-  find('#boss-name').textContent = BOSS_NAMES[theme]
+  find('#boss-name').replaceChildren(...describe(player, boss))
   const share = boss.hp / boss.maxHp
   find('#boss-hp').style.setProperty('--share', String(share))
+}
+
+/** 가까이 온 적이 누구이고 상성이 어떤지, 할 일 대신 보여 준다. 보스는 체력 옆에 늘 나온다. */
+function drawNear({ player, enemies }: GameState) {
+  const near = enemies
+    .filter((enemy) => enemy.kind !== 'boss' && distanceBetween(enemy, player) <= NEAR_RANGE)
+    .toSorted((a, b) => distanceBetween(a, player) - distanceBetween(b, player))[0]
+  find('#near').hidden = near === undefined
+  find('#goal').hidden = near !== undefined
+  if (near) find('#near').replaceChildren(...describe(player, near))
+}
+
+/** 속성 그림, 이름, 내가 때릴 때의 상성 */
+function describe(player: Player, { monster, element }: Enemy): readonly HTMLElement[] {
+  const affinity = affinityOf(player.element, element)
+  const note = createBlock('note', AFFINITY_NAMES[affinity])
+  note.dataset.affinity = affinity
+  const icon = createElementIcon(element)
+  icon.title = ELEMENT_NAMES[element]
+  return [icon, createBlock('', MONSTER_NAMES[monster]), note]
+}
+
+/** 마지막으로 쓰러뜨린 적에게서 옮겨 온 속성 */
+function drawWeaponElement({ element }: Player) {
+  const icon = find('#weapon-element')
+  icon.hidden = element === null
+  if (!element) return
+  setSprite(icon, elementTile(element).frame, 'elements')
+  icon.title = `${ELEMENT_NAMES[element]} 속성`
 }
 
 /** 지금 힘을 쓰고 있는 보물들. 부활의 지팡이는 쓰고 나면 사라진다. */
@@ -154,7 +194,7 @@ export function drawMute(isMuted: boolean) {
 
 /** 지금 무엇을 하면 좋은지 한 줄로 알려 준다. */
 function goalOf({ enemies, items, player }: GameState): string {
-  if (enemies.some(({ kind }) => kind === 'boss')) return '군주를 쓰러뜨리면 문이 열림'
+  if (enemies.some(({ kind }) => kind === 'boss')) return '보스를 쓰러뜨리면 문이 열림'
   if (items.some(({ kind }) => kind === 'chest')) return '상자를 열면 보물 획득'
   if (enemies.length > 0) return `모두 잡으면 체력 +${clearHealOf(player)}, 숫돌 획득`
   if (items.some(({ kind }) => kind === 'whetstone')) {

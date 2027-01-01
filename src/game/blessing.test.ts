@@ -255,7 +255,7 @@ describe('step: 전설 축복', () => {
     expect(typesOf(second)).toEqual(['playerAttack', 'enemyHurt', 'enemyAttack'])
   })
 
-  it('사신: 절반 이하로 남은 적은 바로 쓰러지지만, 군주는 버틴다', () => {
+  it('사신: 절반 이하로 남은 적은 바로 쓰러지지만, 보스는 버틴다', () => {
     const swing = (rows: string[], attack: number) =>
       hpOf(step(battle(rows, ['reaper'], { attack }), move('right')))[0]
 
@@ -350,8 +350,10 @@ describe('step: 겹치는 축복', () => {
 
   it('번개에 맞은 적에게도 서리와 사신이 통하고, 쓰러지면 터진다', () => {
     const blessings: Blessing[] = ['storm', 'reaper', 'explosion', 'frost']
-    const state = battle(['e.@e', '....'], blessings, { attack: 10 })
-    const next = step(state, move('right'))
+    const base = battle(['e.@e', '....'], blessings, { attack: 10 })
+    // 땅은 번개를 이기므로, 번개가 그대로 들어가는 불로 바꾼다.
+    const enemies = base.enemies.map((enemy) => ({ ...enemy, element: 'fire' as const }))
+    const next = step({ ...base, enemies }, move('right'))
 
     expect(next.enemies).toEqual([])
     expect(typesOf(next).filter((type) => type === 'reap')).toHaveLength(2)

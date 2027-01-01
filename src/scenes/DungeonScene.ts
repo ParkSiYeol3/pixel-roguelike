@@ -2,8 +2,10 @@ import Phaser from 'phaser'
 import { EXPLOSION_RANGE } from '../game/balance'
 import { tierOf, type Tier } from '../game/blessing'
 import type { Aim } from '../game/boss'
+import { affinityOf, type Affinity } from '../game/element'
 import type { Enemy } from '../game/enemy'
 import { isDoubled, isFocused, powerOf, type Job } from '../game/job'
+import type { MonsterId } from '../game/monster'
 import {
   DIRECTIONS,
   distanceBetween,
@@ -29,17 +31,18 @@ import { isConfirmKey, isMuteKey, isRestartKey, keyToAction } from '../input/key
 import { loadBestArea, updateBestArea } from '../storage/bestArea'
 import { loadCount, saveCount } from '../storage/count'
 import { loadFlag, saveFlag } from '../storage/flags'
-import { closeEncounter, isEncounterOpen, showNewEnemy } from '../ui/encounter'
+import { closeEncounter, isEncounterOpen, showIntro } from '../ui/encounter'
 import { drawHud, drawMute } from '../ui/hud'
 import { BLESSING_INFO } from '../ui/blessingInfo'
 import { BEGINNER, JOB_INFO } from '../ui/jobInfo'
 import { drawMinimap } from '../ui/minimap'
+import { MONSTER_NAMES } from '../ui/monsterInfo'
 import { drawPicker } from '../ui/picker'
 import { drawResult } from '../ui/result'
 import { closeTitle, isTitleOpen, showTitle } from '../ui/title'
 import { TREASURE_INFO } from '../ui/treasureInfo'
 import { Ambience } from './ambience'
-import { EFFECT_COLORS, Effects, isCalm } from './effects'
+import { EFFECT_COLORS, Effects, ELEMENT_COLORS, isCalm } from './effects'
 import { Figure } from './figure'
 import { WORLD_HEIGHT, WORLD_WIDTH } from './fitView'
 import { addGlow } from './glow'
@@ -49,11 +52,12 @@ import { Particles } from './particles'
 import { loadSounds, playSound, soundOf, type SoundName } from './sounds'
 import { strikeOf } from './strikes'
 import {
-  enemyTile,
+  elementTile,
   EXIT_BARS_TILE,
   EXIT_TILE,
   ITEM_TILES,
   MARKER_TILE,
+  monsterTile,
   SHADOW_COLOR,
   THEME_LOOKS,
   TILE_SIZE,
@@ -69,6 +73,19 @@ const AIM_EDGE_COLOR = 0xffc2cf
 /** 이어서 터지는 폭발 사이의 간격 */
 const BLAST_MS = 80
 const ICE_COLOR = 0x8be9fd
+/** 적의 체력 막대. 왼쪽 끝에 속성 그림이 놓인다. */
+const BAR_X = 5
+const BAR_WIDTH = 10
+
+/** 처음 나온 몬스터가 이 칸 수 안으로 들어오면 이름을 띄운다. */
+const NAME_RANGE = 4
+
+/** 때릴 수 있는 적의 표시. 금색이면 2배, 회색이면 절반만 들어간다. */
+const AFFINITY_COLORS: Record<Affinity, number> = {
+  strong: EFFECT_COLORS.gold,
+  even: EFFECT_COLORS.red,
+  weak: 0x8b9bb4,
+}
 
 const TIER_COLORS: Record<Tier, number> = {
   common: 0xc0cbdc,
@@ -100,6 +117,8 @@ export class DungeonScene extends Phaser.Scene {
   private itemFigures: Figure[] = []
   /** 보스가 다음 턴에 공격할 칸의 표시. 없으면 null이다. */
   private aimMark: Phaser.GameObjects.Graphics | null = null
+  /** 이 지역에서 이미 이름을 띄운 몬스터 */
+  private readonly named = new Set<MonsterId>()
   /** 마지막으로 옆으로 움직인 쪽. 무기를 그쪽 손에 든다. */
   private facesLeft = false
   /**
@@ -116,6 +135,8 @@ export class DungeonScene extends Phaser.Scene {
     const size = { frameWidth: TILE_SIZE, frameHeight: TILE_SIZE }
     this.load.spritesheet('dungeon', '/tiles/dungeon.png', size)
     this.load.spritesheet('town', '/tiles/town.png', size)
+    this.load.spritesheet('monsters', '/tiles/monsters.png', size)
+    this.load.spritesheet('elements', '/tiles/elements.png', { frameWidth: 8, frameHeight: 8 })
   }
 
   /** 처음 열 때와 다시 시작할 때(scene.restart) 불린다. */
@@ -218,9 +239,10 @@ export class DungeonScene extends Phaser.Scene {
     this.effects.unlocate()
     this.showState(next)
     this.showMovement(before)
-    this.showEvents()
+    this.showEvents(before)
     this.announceLegendary(before)
     if (next.areaNumber !== before.areaNumber) this.startArea()
+    else this.showName()
   }
 
   /** 잠긴 문으로 나가려고 하면 잠겼다고 알려 준다. */
@@ -241,10 +263,23 @@ export class DungeonScene extends Phaser.Scene {
     playSound(this, 'legendary', 200)
   }
 
-  /** 처음 만나는 적이 있으면 먼저 소개하고, 카드를 모두 닫으면 주인공이 어디 있는지 알려 준다. */
+  /** 이 지역에서 처음 다가온 몬스터의 이름을 띄운다. 한 턴에 하나씩만 띄워서 글자가 겹치지 않게 한다. */
+  private showName() {
+    const { enemies, player } = this.state
+    const isNew = ({ monster }: Enemy) => !this.named.has(monster)
+    const near = enemies.find((enemy) => isNew(enemy) && distanceBetween(enemy, player) <= NAME_RANGE)
+    if (!near) return
+    this.named.add(near.monster)
+    const { x, y, monster, element } = near
+    this.effects.text({ x, y: y - 0.5 }, MONSTER_NAMES[monster], ELEMENT_COLORS[element], {
+      duration: 1400,
+    })
+  }
+
+  /** 처음 보는 규칙이나 적이 있으면 먼저 소개하고, 카드를 모두 닫으면 주인공이 어디 있는지 알려 준다. */
   private startArea() {
-    const { enemies, theme } = this.state
-    if (showNewEnemy(enemies, theme, () => this.dismissEncounter())) {
+    const { enemies } = this.state
+    if (showIntro(enemies, () => this.dismissEncounter())) {
       playSound(this, 'card', 150)
       return
     }
@@ -304,6 +339,7 @@ export class DungeonScene extends Phaser.Scene {
       this.lamps = findLamps(map, theme)
       this.effectLayer.removeAll(true)
       this.particles.clear()
+      this.named.clear()
     }
     paintMap(this.mapLayer, map, theme, this.lamps)
     this.ambience.setArea(theme, this.lamps, map)
@@ -351,10 +387,13 @@ export class DungeonScene extends Phaser.Scene {
   }
 
   /** 이번 턴에 일어난 일을 순서대로 효과와 소리로 보여 준다. */
-  private showEvents() {
+  private showEvents(before: GameState) {
     const { events, player, theme, enemies } = this.state
     const colors = EFFECT_COLORS
-    const strike = strikeOf(player.job)
+    // 공격은 때릴 때 무기에 있던 속성의 색으로 보인다.
+    const { element } = before.player
+    const jobStrike = strikeOf(player.job)
+    const strike = element ? { ...jobStrike, color: ELEMENT_COLORS[element] } : jobStrike
     const boss = enemies.find(({ kind }) => kind === 'boss')
     const isStrongHit = (damage: number) => damage > powerOf(player)
     // 여럿을 한꺼번에 때려도 같은 소리는 한 번만 낸다. 겹치면 그만큼 커진다.
@@ -398,7 +437,8 @@ export class DungeonScene extends Phaser.Scene {
           this.effects.hit(event, strike.color, isStrong)
           const damage = damages.get(event.id)
           if (damage) {
-            this.effects.text(event, String(damage), isStrong ? colors.gold : colors.white, {
+            const color = event.affinity === 'weak' ? colors.smoke : colors.white
+            this.effects.text(event, String(damage), isStrong ? colors.gold : color, {
               isBig: isStrong,
             })
             damages.delete(event.id)
@@ -431,18 +471,23 @@ export class DungeonScene extends Phaser.Scene {
           break
         case 'enemyDeath':
           if (event.kind === 'boss') {
-            this.showBossDeath(event)
+            this.showBossDeath(event, event.monster)
             break
           }
-          this.effects.shatter(event, enemyTile(event.kind, theme))
+          this.effects.shatter(event, monsterTile(event.monster))
           this.effects.shake(0.003)
+          break
+        case 'absorb':
+          this.effects.absorb(event, player, event.element)
           break
         case 'bossAim':
           if (boss) this.effects.text({ x: boss.x, y: boss.y - 1 }, '!', colors.red, { isBig: true })
           break
         case 'bossStrike':
           // 반격으로 쓰러졌으면 보스가 없다. 그때는 쓰러지는 모습만 보여 준다.
-          if (boss) this.effects.bossStrike(event.skill, boss, event.cells)
+          if (boss) {
+            this.effects.bossStrike(event.skill, ELEMENT_COLORS[boss.element], boss, event.cells)
+          }
           break
         case 'bossSummon':
           event.cells.forEach((cell) => {
@@ -575,10 +620,10 @@ export class DungeonScene extends Phaser.Scene {
   }
 
   /** 보스는 크게 부서지고, 떨어진 상자를 빛기둥으로 알려 준다. */
-  private showBossDeath(cell: Position) {
+  private showBossDeath(cell: Position, monster: MonsterId) {
     const { gold, white, red } = EFFECT_COLORS
     this.effects.flash(white)
-    this.effects.shatter(cell, enemyTile('boss', this.state.theme), BOSS_SCALE)
+    this.effects.shatter(cell, monsterTile(monster), BOSS_SCALE)
     this.effects.rays(cell, gold)
     this.effects.ring(cell, red, 60)
     this.effects.ring(cell, gold, 90, 120)
@@ -629,13 +674,18 @@ export class DungeonScene extends Phaser.Scene {
     // 주인공이 든 등불
     figure.sprite.addAt(addGlow(this, 8, 8, 0xfee7a1, 46, 0.32), 0)
     figure.body.list.forEach((part) => (part as Phaser.GameObjects.Image).setFlipX(this.facesLeft))
+    // 무기에 옮겨 온 속성이 은은하게 빛난다. 아직 무기가 없으면 주먹이 빛난다.
+    const handX = this.facesLeft ? -1 : 17
+    const color = player.element && ELEMENT_COLORS[player.element]
+    if (color !== null) figure.body.add(addGlow(this, handX, 8, color, 13, 0.75))
     if (player.job) {
       const weapon = this.tile({ sheet: 'dungeon', frame: JOB_INFO[player.job].weaponTile })
-      weapon.setX(this.facesLeft ? -9 : 9).setFlipX(this.facesLeft)
+      weapon.setX(handX - 8).setFlipX(this.facesLeft)
+      if (color !== null) weapon.setTint(color)
       // 다음 공격이 2배면 무기가 금색으로 빛난다.
       if (isDoubled(player) || isFocused(player)) {
         weapon.setTint(EFFECT_COLORS.gold)
-        figure.body.add(addGlow(this, weapon.x + 8, 8, EFFECT_COLORS.gold, 14, 0.8))
+        figure.body.add(addGlow(this, handX, 8, EFFECT_COLORS.gold, 14, 0.8))
       }
       figure.body.add(weapon)
     }
@@ -647,28 +697,33 @@ export class DungeonScene extends Phaser.Scene {
   }
 
   private addEnemy(enemy: Enemy, isReachable: boolean): Figure {
-    const { id, kind, hp, maxHp, isResting } = enemy
+    const { id, kind, monster, element, hp, maxHp, isResting } = enemy
+    const affinity = affinityOf(this.state.player.element, element)
     const scale = kind === 'boss' ? BOSS_SCALE : 1
-    const figure = this.addFigure(enemy, enemyTile(kind, this.state.theme), id * 2, scale)
+    const figure = this.addFigure(enemy, monsterTile(monster), id * 2, scale)
     // 바닥에 표시한 것처럼 보이게 몸보다 먼저 그린다.
-    if (isReachable) figure.sprite.addAt(this.tile(MARKER_TILE).setTint(EFFECT_COLORS.red), 0)
+    if (isReachable) {
+      figure.sprite.addAt(this.tile(MARKER_TILE).setTint(AFFINITY_COLORS[affinity]), 0)
+    }
 
     // 맨 윗줄의 머리 위는 화면 위쪽 막대에 가려질 수 있어서 발밑에 둔다.
     const bar = this.add.graphics({ y: enemy.y > 1 ? -7 : 13 })
     // 보스의 체력은 화면 위쪽 막대에 크게 나온다.
     if (kind !== 'boss') {
       // 1이라도 남아 있으면 보이게 올림한다.
-      const barWidth = Math.ceil((12 * hp) / maxHp)
-      bar.fillStyle(SHADOW_COLOR).fillRect(1, 0, 14, 4)
-      bar.fillStyle(EFFECT_COLORS.red).fillRect(2, 1, barWidth, 2)
+      const barWidth = Math.ceil((BAR_WIDTH * hp) / maxHp)
+      bar.fillStyle(SHADOW_COLOR).fillRect(BAR_X - 1, 0, BAR_WIDTH + 2, 4)
+      bar.fillStyle(EFFECT_COLORS.red).fillRect(BAR_X, 1, barWidth, 2)
     }
     if (isResting) drawRestMark(bar)
+    drawAffinity(bar, affinity)
     // 기본 적과 박쥐는 얼었을 때만 쉰다.
     if (isResting && kind !== 'ogre' && kind !== 'boss') {
       const image = figure.body.first as Phaser.GameObjects.Image
       image.setTint(ICE_COLOR)
     }
-    figure.sprite.add(bar)
+    const icon = this.tile(elementTile(element)).setPosition(-3, bar.y - 2)
+    figure.sprite.add([bar, icon])
     return figure
   }
 
@@ -703,6 +758,15 @@ function drawAim(shapes: Phaser.GameObjects.Graphics, { cells }: Aim) {
     shapes.lineStyle(1, AIM_EDGE_COLOR, 0.9).strokeRect(x + 1.5, y + 1.5, 13, 13)
   }
   return shapes
+}
+
+/** 속성 그림의 왼쪽에, 내가 이기면 위로 가는 금색 화살표, 지면 아래로 가는 회색 화살표를 그린다. */
+function drawAffinity(shapes: Phaser.GameObjects.Graphics, affinity: Affinity) {
+  if (affinity === 'even') return
+  const isStrong = affinity === 'strong'
+  shapes.fillStyle(SHADOW_COLOR).fillRect(-10, -1, 7, 5)
+  shapes.fillStyle(AFFINITY_COLORS[affinity])
+  for (let i = 0; i < 3; i++) shapes.fillRect(-7 - i, isStrong ? i : 2 - i, 1 + i * 2, 1)
 }
 
 /** 쉬고 있다는 뜻으로 체력 막대의 오른쪽 끝에 z를 그린다. */

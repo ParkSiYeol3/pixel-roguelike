@@ -645,8 +645,9 @@ describe('step: 일어난 일(events)', () => {
 
     expect(next.events).toEqual([
       { type: 'playerAttack', direction: 'right' },
-      { type: 'enemyHurt', id: 0, x: 1, y: 0, damage: ENEMY_HP },
-      { type: 'enemyDeath', kind: 'grunt', x: 1, y: 0 },
+      { type: 'enemyHurt', id: 0, x: 1, y: 0, damage: ENEMY_HP, affinity: 'even' },
+      { type: 'enemyDeath', kind: 'grunt', monster: 'spider', element: 'earth', x: 1, y: 0 },
+      { type: 'absorb', element: 'earth', x: 1, y: 0 },
       { type: 'clear' },
       { type: 'heal', amount: 1 },
     ])
@@ -679,7 +680,12 @@ describe('step: 일어난 일(events)', () => {
     expect(typesOf(dead).at(-1)).toBe('gameOver')
     // 결과 화면에서 누구에게 쓰러졌는지 보여 줄 때 쓴다.
     const bitten = step(withPlayer(parseLevel(['.@b']), { hp: 1, attack: 0 }), move('right'))
-    expect(bitten.events).toContainEqual({ type: 'enemyAttack', id: 0, kind: 'bat', damage: 1 })
+    expect(bitten.events).toContainEqual({
+      type: 'enemyAttack',
+      id: 0,
+      monster: 'squirrel',
+      damage: 1,
+    })
   })
 })
 

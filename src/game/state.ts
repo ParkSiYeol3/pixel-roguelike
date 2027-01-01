@@ -23,7 +23,8 @@ import {
   WHETSTONE_ATTACK,
 } from './balance'
 import { countOf, hasBlessing, offerBlessings, type Blessing } from './blessing'
-import { callStorm, explodeFallen, hurtEnemy } from './combat'
+import { absorbElement, callStorm, explodeFallen, hurtEnemy } from './combat'
+import type { Element } from './element'
 import type { Enemy } from './enemy'
 import { runEnemyTurn } from './enemyTurn'
 import type { GameEvent } from './events'
@@ -52,6 +53,8 @@ export type Player = Actor & {
   readonly maxHp: number
   /** 전직하기 전에는 null이다. */
   readonly job: Job | null
+  /** 무기에 깃든 속성. 마지막으로 쓰러뜨린 적의 속성이고, 처음에는 없다. */
+  readonly element: Element | null
   /** 이 지역에서 더 막을 수 있는 공격의 수. 수호 기사나 방패의 축복이 있어야 생긴다. */
   readonly blocks: number
   /** 같은 방향으로 이어서 움직인 칸 수. 공격하거나 지역이 바뀌면 null이 된다. 용기병만 쓴다. */
@@ -94,6 +97,7 @@ export function createPlayer({ x, y }: Position): Player {
     maxHp: PLAYER_HP,
     attack: PLAYER_ATTACK,
     job: null,
+    element: null,
     blocks: 0,
     run: null,
     isNextDoubled: false,
@@ -250,7 +254,12 @@ function moveOrAttack(state: GameState, direction: Direction, events: GameEvent[
     // 2배 공격으로 쓰러뜨렸을 때는 다시 2배가 되지 않는다. 그러지 않으면 한 번에 하나씩 끝없이 이어진다.
     const isNextDoubled =
       player.job === 'executioner' && left.length < enemies.length && !isDoubled(player)
-    const attacker = { ...player, run: null, isNextDoubled, strikes: player.strikes + 1 }
+    const attacker = {
+      ...absorbElement(player, events),
+      run: null,
+      isNextDoubled,
+      strikes: player.strikes + 1,
+    }
     return finishTurn(state, { ...state, player: attacker, enemies: left }, events)
   }
 
@@ -349,7 +358,7 @@ export function potionHealOf(player: Player): number {
   return POTION_HEAL + countOf(player, 'herbs') * HERBS_HEAL
 }
 
-/** 체력, 공격력, 직업, 축복, 잡은 수는 그대로 가지고 다음 지역으로 간다. */
+/** 체력, 공격력, 직업, 속성, 축복, 잡은 수는 그대로 가지고 다음 지역으로 간다. */
 function enterNextArea(state: GameState, events: GameEvent[]): GameState {
   const { seed, areaNumber, theme, player, kills } = state
   const next = areaNumber + 1

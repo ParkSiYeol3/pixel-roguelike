@@ -1,12 +1,14 @@
 import { BOSS_SIGHT, BOSS_SUMMON_COUNT, ENEMY_SIGHT, enemyKinds } from './balance'
 import { hasBlessing } from './blessing'
 import { chooseAim, stepsToward } from './boss'
-import { explodeFallen, hurtEnemy } from './combat'
+import { absorbElement, explodeFallen, hurtEnemy } from './combat'
+import { affinityOf, applyAffinity } from './element'
 import { createEnemy, type Enemy } from './enemy'
 import type { GameEvent } from './events'
 import { firstJobOf, powerOf } from './job'
 import { breakWalls, distanceBetween, isSamePosition, isWalkable, type Position } from './map'
 import { reachableFrom } from './maps/region'
+import { monsterAt } from './monster'
 import { findPath } from './path'
 import { hurt, isAlive, moveTo, type GameState } from './state'
 
@@ -31,8 +33,11 @@ export function runEnemyTurn(state: GameState, events: GameEvent[]): GameState {
     const isBlocked = !isCovered && player.blocks > 0
     if (isBlocked) player = { ...player, blocks: player.blocks - 1 }
 
-    const damage = isCovered || isBlocked || isEnduring ? 0 : attacker.attack
-    events.push({ type: 'enemyAttack', id: attacker.id, kind: attacker.kind, damage })
+    // 내가 이기는 속성에게는 절반만 다친다. 지는 속성에게 2배로 다치게 했더니 너무 일찍 쓰러져서, 그대로 둔다.
+    const isResisted = affinityOf(attacker.element, player.element) === 'weak'
+    const isSafe = isCovered || isBlocked || isEnduring
+    const damage = isSafe ? 0 : applyAffinity(attacker.attack, isResisted ? 'weak' : 'even')
+    events.push({ type: 'enemyAttack', id: attacker.id, monster: attacker.monster, damage })
     if (damage >= player.hp && hasBlessing(player, 'undying') && !player.hasEndured) {
       isEnduring = true
       player = { ...player, hp: player.maxHp, hasEndured: true }
@@ -78,6 +83,7 @@ export function runEnemyTurn(state: GameState, events: GameEvent[]): GameState {
       const stop = aim.skill === 'charge' ? aim.cells.findLast((cell) => isFree(cell)) : undefined
       const tired = { ...moveTo(boss, stop ?? boss), aim: null, isResting: true }
       enemies[i] = isHit ? attack(tired) : tired
+      if (isHit && aim.skill === 'vine') pull(aim.cells)
       return
     }
     if (!boss.hasSummoned && boss.hp * 2 <= boss.maxHp) {
@@ -86,7 +92,9 @@ export function runEnemyTurn(state: GameState, events: GameEvent[]): GameState {
     }
     if (distanceBetween(boss, player) > BOSS_SIGHT) return
 
-    const nextAim = chooseAim(map, theme, boss, player)
+    const canStand = (cell: Position) =>
+      isWalkable(map, cell) && isFree(cell) && !isSamePosition(cell, state.exit)
+    const nextAim = chooseAim(map, boss.monster, boss, player, canStand)
     if (nextAim) {
       events.push({ type: 'bossAim' })
       enemies[i] = { ...boss, aim: nextAim }
@@ -96,6 +104,12 @@ export function runEnemyTurn(state: GameState, events: GameEvent[]): GameState {
     if (!next) return
     smash([next])
     enemies[i] = moveTo(boss, next)
+  }
+
+  /** 덩굴에 맞으면 보스에게 가장 가까운 빈칸까지 끌려간다. */
+  function pull(cells: readonly Position[]) {
+    const near = cells.find(isFree)
+    if (near) player = { ...moveTo(player, near), run: null }
   }
 
   /** 플레이어나 다른 적이 없는 칸인지. 벽은 따지지 않는다. */
@@ -108,7 +122,11 @@ export function runEnemyTurn(state: GameState, events: GameEvent[]): GameState {
     const cells = reachableFrom(map, boss).filter(isFree).slice(0, BOSS_SUMMON_COUNT)
     // 처음부터 있던 적의 번호와 겹치지 않게 이어서 센다.
     const firstId = enemyKinds(areaNumber).length
-    enemies.push(...cells.map((cell, n) => createEnemy(firstId + n, 'grunt', areaNumber, cell)))
+    enemies.push(
+      ...cells.map((cell, n) =>
+        createEnemy(firstId + n, monsterAt(theme, 'grunt', boss.id + n), areaNumber, cell),
+      ),
+    )
     events.push({ type: 'bossSummon', cells: cells.map(({ x, y }) => ({ x, y })) })
   }
 
@@ -125,10 +143,10 @@ export function runEnemyTurn(state: GameState, events: GameEvent[]): GameState {
       return
     }
     if (enemy.kind === 'boss') return actBoss(i, enemy)
-    // 박쥐는 다가온 뒤에 한 번 더 행동한다. 공격은 한 턴에 한 번뿐이다.
+    // bat은 다가온 뒤에 한 번 더 행동한다. 공격은 한 턴에 한 번뿐이다.
     if (act(i, enemy) && enemy.kind === 'bat') act(i, enemies[i]!)
   })
 
   const left = explodeFallen(player, enemies, events).filter(isAlive)
-  return { ...state, map, player, enemies: left }
+  return { ...state, map, player: absorbElement(player, events), enemies: left }
 }

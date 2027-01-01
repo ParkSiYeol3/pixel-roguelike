@@ -1,10 +1,14 @@
 import type { Item, Theme } from '../game/area'
-import type { EnemyKind } from '../game/enemy'
+import { ELEMENTS, type Element } from '../game/element'
+import { MONSTERS, type MonsterId } from '../game/monster'
 
 export const TILE_SIZE = 16
 
 /** 그림 파일과 그 안의 번호. 왼쪽 위가 0번이고, 오른쪽으로 갈수록 1씩 커진다. */
-export type TileImage = { readonly sheet: 'dungeon' | 'town'; readonly frame: number }
+export type TileImage = {
+  readonly sheet: 'dungeon' | 'town' | 'monsters' | 'elements'
+  readonly frame: number
+}
 
 const dungeon = (frame: number): TileImage => ({ sheet: 'dungeon', frame })
 const town = (frame: number): TileImage => ({ sheet: 'town', frame })
@@ -36,10 +40,6 @@ type ThemeLook = {
   readonly rubble: readonly TileImage[]
   /** 벽이 부서질 때 튀는 조각의 색 */
   readonly debris: readonly number[]
-  /** 기본 적은 규칙이 같고 생김새만 지역마다 다르다. */
-  readonly grunt: TileImage
-  /** 문을 지키는 보스 */
-  readonly boss: TileImage
 }
 
 /** 새 컨셉을 만들면 여기에 생김새를 추가한다. */
@@ -56,8 +56,6 @@ export const THEME_LOOKS: Record<Theme, ThemeLook> = {
     },
     rubble: [dungeon(42)],
     debris: [0x8b9bb4, 0x5a6988, 0xc0cbdc],
-    grunt: dungeon(121),
-    boss: dungeon(84),
   },
   forest: {
     floors: [...repeat(town(0), 16), ...repeat(town(1), 6), town(2)],
@@ -68,8 +66,6 @@ export const THEME_LOOKS: Record<Theme, ThemeLook> = {
     },
     rubble: [town(1), town(106)],
     debris: [0x63c74d, 0x3e8948, 0xb86f50],
-    grunt: dungeon(122),
-    boss: dungeon(122),
   },
   cave: {
     floors: [...repeat(dungeon(0), 40), dungeon(12), dungeon(24)],
@@ -82,17 +78,16 @@ export const THEME_LOOKS: Record<Theme, ThemeLook> = {
     },
     rubble: [dungeon(24)],
     debris: [0x6b4a5e, 0xb08a9a, 0x8b9bb4],
-    grunt: dungeon(108),
-    boss: dungeon(110),
   },
 }
 
-const BAT_TILE = dungeon(120)
-const OGRE_TILE = dungeon(109)
+/** 그림은 monster.ts와 element.ts에 적힌 순서대로 그려져 있다(tools/draw-monsters.mjs). */
+export function monsterTile(monster: MonsterId): TileImage {
+  return { sheet: 'monsters', frame: Object.keys(MONSTERS).indexOf(monster) }
+}
 
-export function enemyTile(kind: EnemyKind, theme: Theme): TileImage {
-  const { grunt, boss } = THEME_LOOKS[theme]
-  return { grunt, bat: BAT_TILE, ogre: OGRE_TILE, boss }[kind]
+export function elementTile(element: Element): TileImage {
+  return { sheet: 'elements', frame: ELEMENTS.indexOf(element) }
 }
 
 export const EXIT_TILE = dungeon(45)

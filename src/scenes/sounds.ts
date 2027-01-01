@@ -31,6 +31,7 @@ const SOUNDS = {
   bossSummon: { file: 'sfx_sounds_powerup16', volume: 0.3 },
   bossDeath: { file: 'sfx_exp_medium7', volume: 0.5 },
   breakWalls: { file: 'sfx_sounds_impact12', volume: 0.3 },
+  absorb: { file: 'sfx_sounds_button6', volume: 0.25 },
   locked: { file: 'sfx_sounds_impact5', volume: 0.3 },
   chest: { file: 'sfx_coin_cluster3', volume: 0.35 },
   takeTreasure: { file: 'sfx_sounds_fanfare3', volume: 0.4 },

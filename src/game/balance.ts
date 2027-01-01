@@ -24,8 +24,8 @@ export const BOSS_GUARD_COUNT = 6
 export const BOSS_SUMMON_COUNT = 2
 /** 보스는 벽을 부수고 오므로, 걸어가는 거리가 아니라 벽이 없다고 할 때의 거리로 알아챈다. */
 export const BOSS_SIGHT = 8
-/** 거미줄을 던지고 돌진하는 거리(칸) */
-export const BOSS_WEB_RANGE = 5
+/** 거미줄이나 불길을 던지는 거리와, 돌진하거나 덩굴을 뻗는 거리(칸) */
+export const BOSS_THROW_RANGE = 5
 export const BOSS_CHARGE_RANGE = 6
 
 export const POTION_COUNT = 2
@@ -61,8 +61,8 @@ export function isBossArea(areaNumber: number): boolean {
 }
 
 /**
- * 지역에 나오는 적들. 하나씩 익힐 수 있게 박쥐는 2번째, 보스는 3번째, 외눈 거인은 4번째 지역부터 나온다.
- * 박쥐와 외눈 거인은 한 마리씩만 나온다. 움직임을 읽으면 기본 적보다 상대하기 쉬워서, 늘리면 오히려 쉬워진다.
+ * 지역에 나오는 적들. 하나씩 익힐 수 있게 bat은 2번째, 보스는 3번째, ogre는 4번째 지역부터 나온다.
+ * bat과 ogre는 한 마리씩만 나온다. 움직임을 읽으면 기본 적보다 상대하기 쉬워서, 늘리면 오히려 쉬워진다.
  */
 export function enemyKinds(areaNumber: number): readonly EnemyKind[] {
   if (isBossArea(areaNumber)) return ['boss', ...Array<EnemyKind>(BOSS_GUARD_COUNT).fill('grunt')]

@@ -117,23 +117,37 @@ body[data-theme] #loading {
   display: none;
 }
 
-/* 그림 한 칸은 16px이고, --scale배로 키운다. */
+/* 그림 한 칸은 16px이고, --scale배로 키운다. --columns는 가로로 몇 칸인지다. */
 .sprite {
   --scale: 1;
+  --columns: 12;
+  --tile: calc(16px * var(--scale));
   display: inline-block;
   flex: none;
-  width: calc(16px * var(--scale));
-  height: calc(16px * var(--scale));
+  width: var(--tile);
+  height: var(--tile);
   background: url('/tiles/dungeon.png');
-  background-position: calc(var(--column) * -16px * var(--scale)) calc(var(--row) * -16px * var(--scale));
-  background-size: calc(192px * var(--scale));
+  background-position: calc(var(--column) * -1 * var(--tile)) calc(var(--row) * -1 * var(--tile));
+  background-size: calc(var(--columns) * var(--tile));
   image-rendering: pixelated;
 }
 
-/* 축복 아이콘은 가로로 16칸이다. */
 .sprite[data-sheet='blessings'] {
+  --columns: 16;
   background-image: url('/tiles/blessings.png');
-  background-size: calc(256px * var(--scale));
+}
+
+.sprite[data-sheet='monsters'] {
+  --columns: 18;
+  background-image: url('/tiles/monsters.png');
+}
+
+/* 속성 그림만 한 칸이 8px이다. */
+.sprite[data-sheet='elements'] {
+  --scale: 2;
+  --columns: 6;
+  --tile: calc(8px * var(--scale));
+  background-image: url('/tiles/elements.png');
 }
 
 /*
@@ -206,6 +220,41 @@ body[data-theme] #loading {
   align-items: center;
   gap: 8px;
   color: var(--red);
+}
+
+#boss-name,
+#near {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+#near {
+  font-weight: 600;
+}
+
+/* 적이 다가올 때마다 칸의 너비가 바뀌지 않게, 가장 긴 글에 맞춘다. */
+@media (min-width: 1100px) and (pointer: fine) {
+  :is(#goal, #near) {
+    justify-content: center;
+    min-width: 200px;
+    text-align: center;
+  }
+}
+
+#weapon-element {
+  margin-left: 4px;
+  vertical-align: middle;
+}
+
+/* 상성. 2배는 금색, 절반은 회색이다. */
+.note {
+  color: var(--muted);
+}
+
+.note[data-affinity='strong'],
+[data-affinity='strong'] > .note {
+  color: var(--gold);
 }
 
 #boss-hp {
@@ -363,6 +412,67 @@ body[data-theme] #loading {
     0 -1px var(--ink);
 }
 
+/* 속성의 상성. 축복과 마주 보게, 항상 벽인 오른쪽 끝 줄에 세운다. 위의 속성이 아래의 속성을 이긴다. */
+#wheel {
+  position: fixed;
+  top: calc(var(--bar-gap) + var(--bar-height) + 8px);
+  right: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#wheel .sprite {
+  --scale: 3;
+}
+
+#wheel li {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 2px solid var(--line);
+  background: var(--ink);
+  pointer-events: auto;
+}
+
+#wheel .mine {
+  border-color: var(--text);
+  background: var(--line);
+}
+
+#wheel [data-affinity='strong'] {
+  border-color: var(--gold);
+}
+
+/* 다음 속성을 가리키는 픽셀 화살표 */
+#wheel li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 9px;
+  width: 10px;
+  height: 6px;
+  background: var(--muted);
+  clip-path: polygon(0 0, 10px 0, 10px 2px, 8px 2px, 8px 4px, 6px 4px, 6px 6px, 4px 6px, 4px 4px, 2px 4px, 2px 2px, 0 2px);
+}
+
+#wheel .note {
+  position: absolute;
+  right: calc(100% + 4px);
+  font: var(--pixel);
+  white-space: nowrap;
+  text-shadow:
+    1px 0 var(--ink),
+    -1px 0 var(--ink),
+    0 1px var(--ink),
+    0 -1px var(--ink);
+}
+
 /* 최대 체력이 늘면 열 개씩 줄을 바꾼다. */
 .hearts {
   flex-wrap: wrap;
@@ -436,14 +546,14 @@ body[data-theme] #loading {
   }
 }
 
-/* 더 좁은 창에서는 전직해서 상태 표시가 나오기만 해도 숨긴다. */
-/* 더 좁으면 축복을 고르기 시작할 때부터 숨긴다. */
+/* 더 좁으면 무기에 속성이 옮겨 오거나 축복을 고르기 시작할 때부터 숨긴다. */
 @media (max-width: 1179px) {
-  .bottom:has(#blessings:not([hidden])) .legend {
+  .bottom:has(:is(#blessings, #weapon-element):not([hidden])) .legend {
     display: none;
   }
 }
 
+/* 더 좁은 창에서는 전직해서 상태 표시가 나오기만 해도 숨긴다. */
 @media (max-width: 1311px) {
   .growth:has(#status:not([hidden])) + .legend {
     display: none;
@@ -520,7 +630,7 @@ body[data-theme] #loading {
   background: radial-gradient(circle at 50% 34%, rgb(24 20 37 / 78%), rgb(24 20 37 / 96%) 60%);
 }
 
-body:has(#title:not([hidden])) :is(.bar, #blessings, #minimap) {
+body:has(#title:not([hidden])) :is(.bar, #blessings, #wheel, #minimap) {
   visibility: hidden;
 }
 
@@ -723,6 +833,10 @@ a:focus-visible {
   --look: #a22633;
 }
 
+.card[data-look='elements'] {
+  --look: #124e89;
+}
+
 .card[data-look='elixir'] {
   --look: #a22633;
 }
@@ -824,12 +938,24 @@ a:focus-visible {
   margin-left: -32px;
 }
 
+/* 여섯 속성을 나란히 놓는다. */
+.card[data-look='elements'] .sprite {
+  --scale: 3;
+}
+
+.card[data-look='elements'] .sprite + .sprite {
+  margin-left: 10px;
+}
+
 /* 도끼는 넓어서, 얼굴을 가리지 않게 덜 겹친다. */
 .card.advanced[data-look='warrior'] .sprite + .sprite {
   margin-left: -12px;
 }
 
 .card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font: var(--pixel-large);
 }
 
@@ -1104,6 +1230,7 @@ a:focus-visible {
       'area record' auto
       'enemies enemies' auto
       'map map' minmax(0, 1fr)
+      'wheel wheel' auto
       'growth growth' auto
       'blessings blessings' auto
       'legend legend' auto
@@ -1157,7 +1284,7 @@ a:focus-visible {
     min-width: 64px;
   }
 
-  #boss:not([hidden]) + #goal {
+  #boss:not([hidden]) ~ :is(#goal, #near) {
     display: none;
   }
 
@@ -1189,6 +1316,39 @@ a:focus-visible {
 
   #blessings .sprite {
     --scale: 1;
+  }
+
+  #wheel {
+    position: static;
+    grid-area: wheel;
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+  }
+
+  #wheel li {
+    display: flex;
+    justify-content: center;
+    gap: 2px;
+    width: auto;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 2px;
+  }
+
+  #wheel .note {
+    position: static;
+  }
+
+  #wheel .sprite {
+    --scale: 2;
+  }
+
+  /* 화살표를 오른쪽으로 눕힌다. */
+  #wheel li:not(:last-child)::after {
+    top: 7px;
+    left: calc(100% + 3px);
+    rotate: -90deg;
   }
 
   /* 하트를 맨 아랫줄로 보내서 이름과 공격력을 한 줄에 둔다. */
@@ -1297,6 +1457,14 @@ a:focus-visible {
     margin: -8px 0 0;
   }
 
+  .card[data-look='elements'] .sprite {
+    --scale: 2;
+  }
+
+  .card[data-look='elements'] .sprite + .sprite {
+    margin: 4px 0 0;
+  }
+
   .card-title {
     grid-column: 2;
     margin-top: 8px;
@@ -1331,8 +1499,9 @@ a:focus-visible {
   body {
     grid-template:
       'area map hero' auto
-      'enemies map growth' auto
-      'legend map pad' auto
+      'enemies map hero' auto
+      'wheel map growth' auto
+      'legend map growth' auto
       'blessings map pad' auto
       'minimap map pad' minmax(40px, 1fr)
       'record map pad' auto / 172px minmax(0, 1fr) 172px;
@@ -1348,8 +1517,12 @@ a:focus-visible {
     padding-right: 0;
   }
 
-  #boss:not([hidden]) + #goal {
+  #boss:not([hidden]) ~ #goal {
     display: inline;
+  }
+
+  #boss:not([hidden]) ~ #near {
+    display: flex;
   }
 
   .enemies,
@@ -1360,6 +1533,26 @@ a:focus-visible {
 
   .bar > .record {
     justify-self: start;
+  }
+
+  /* 옆 칸이 좁아서, 상성은 글자 없이 테두리의 색으로만 보여 준다. */
+  #wheel {
+    gap: 10px;
+  }
+
+  #wheel li {
+    min-width: 20px;
+    height: 20px;
+    padding: 0;
+  }
+
+  #wheel .note {
+    display: none;
+  }
+
+  #wheel li:not(:last-child)::after {
+    top: 5px;
+    left: calc(100% + 2px);
   }
 
   /* 축복이 여러 줄이 되면 미니맵이 남은 높이에 맞춰 작아진다. */
@@ -1460,7 +1653,9 @@ a:focus-visible {
 /* 높이가 더 모자라면 설명을 빼서 버튼 자리를 남긴다. */
 @media (max-height: 339px) and (orientation: landscape) {
   .legend,
-  #next-level {
+  #next-level,
+  #boss-distance,
+  #boss:not([hidden]) ~ :is(#goal, #near) {
     display: none;
   }
 }
