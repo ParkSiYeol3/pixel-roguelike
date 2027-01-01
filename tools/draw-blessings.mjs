@@ -1,7 +1,6 @@
 // 축복 아이콘을 글자로 그려서 public/tiles/blessings.png로 만든다.
 // 그림을 고치면 `node tools/draw-blessings.mjs`를 다시 실행한다.
-import { writeFileSync } from 'node:fs'
-import { crc32, deflateSync } from 'node:zlib'
+import { writeSheet } from './sheet.mjs'
 
 /** 글자마다의 색. 타일 그림에 쓰인 색에서 골랐다. 점은 빈칸이다. */
 const COLORS = {
@@ -303,37 +302,4 @@ function paint(text) {
   })
 }
 
-const pictures = ICONS.map(paint)
-const width = SIZE * ICONS.length
-// PNG는 줄마다 맨 앞에 압축 방법(0: 그대로)을 한 바이트 적는다.
-const pixels = Buffer.alloc((width * 4 + 1) * SIZE)
-pictures.forEach((picture, n) =>
-  picture.forEach((color, i) => {
-    if (color === undefined) return
-    const [x, y] = [n * SIZE + (i % SIZE), Math.floor(i / SIZE)]
-    pixels.writeUInt32BE(color * 256 + 255, y * (width * 4 + 1) + 1 + x * 4)
-  }),
-)
-
-function chunk(type, data) {
-  const body = Buffer.concat([Buffer.from(type), data])
-  const [length, check] = [Buffer.alloc(4), Buffer.alloc(4)]
-  length.writeUInt32BE(data.length)
-  check.writeUInt32BE(crc32(body))
-  return Buffer.concat([length, body, check])
-}
-
-const header = Buffer.alloc(13)
-header.writeUInt32BE(width, 0)
-header.writeUInt32BE(SIZE, 4)
-header.set([8, 6], 8) // 색마다 8비트, 투명도까지 네 가지
-
-writeFileSync(
-  new URL('../public/tiles/blessings.png', import.meta.url),
-  Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk('IHDR', header),
-    chunk('IDAT', deflateSync(pixels, { level: 9 })),
-    chunk('IEND', Buffer.alloc(0)),
-  ]),
-)
+writeSheet('blessings', SIZE, ICONS.map(paint))
