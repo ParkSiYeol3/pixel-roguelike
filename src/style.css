@@ -50,7 +50,8 @@ html {
 }
 
 /* 확대된 채로 열렸으면 다시 줄일 수 있어야 한다. lockZoom.ts가 붙인다. */
-html[data-zoomed] {
+html[data-zoomed],
+html[data-zoomed] .overlay {
   touch-action: auto;
 }
 
