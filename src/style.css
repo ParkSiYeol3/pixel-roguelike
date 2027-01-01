@@ -43,13 +43,22 @@ body,
   overflow: hidden;
 }
 
+/* 게임을 하다가 화면이 확대되거나, 밀리거나, 새로 고쳐지지 않게 한다. */
 html {
-  /* 버튼을 빠르게 두 번 누르거나 아래로 쓸 때, 화면이 커지거나 새로 고쳐지지 않게 한다. */
-  touch-action: manipulation;
+  touch-action: none;
   overscroll-behavior: none;
 }
 
+/* 확대된 채로 열렸으면 다시 줄일 수 있어야 한다. lockZoom.ts가 붙인다. */
+html[data-zoomed] {
+  touch-action: auto;
+}
+
+/* 길게 눌러도 글자가 선택되거나 메뉴가 나오지 않게 한다. */
 body {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   background: var(--theme);
   color: var(--text);
   font: 14px/1.5 system-ui, sans-serif;
@@ -1130,10 +1139,12 @@ a:focus-visible {
     image-rendering: pixelated;
   }
 
+  /* 카드가 화면보다 길 때만 위아래로 밀어서 본다. */
   .overlay {
     justify-content: safe center;
     padding: 12px;
-    overflow: auto;
+    overflow: hidden auto;
+    touch-action: pan-y;
   }
 
   /* 깃발을 왼쪽에 세우고 카드를 낮게 만들어서, 세 장이 한 화면에 들어가게 한다. */
@@ -1352,9 +1363,6 @@ a:focus-visible {
     grid-area: pad;
     grid-template: repeat(3, var(--size)) / repeat(3, var(--size));
     align-self: end;
-    user-select: none;
-    -webkit-user-select: none;
-    -webkit-touch-callout: none;
   }
 
   .touch-only {
@@ -1387,7 +1395,6 @@ a:focus-visible {
   place-items: center;
   background: var(--panel);
   pointer-events: auto;
-  touch-action: none;
   -webkit-tap-highlight-color: transparent;
 }
 

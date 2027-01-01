@@ -1,5 +1,6 @@
 import Phaser from 'phaser'
 import { newGame, type GameState } from './game/state'
+import { lockZoom } from './input/lockZoom'
 import { parseSeed } from './input/parseSeed'
 import { listenTouchPad } from './input/touchPad'
 import { DungeonScene } from './scenes/DungeonScene'
@@ -29,6 +30,7 @@ document.querySelector<HTMLElement>('#mute')!.addEventListener('click', (event) 
 })
 
 listenTouchPad((direction) => scene.move(direction))
+lockZoom()
 
 const mapArea = document.querySelector<HTMLElement>('#game')!
 const { zoom, width, height } = fitView(mapArea.clientWidth, mapArea.clientHeight)
